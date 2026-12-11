@@ -52,6 +52,7 @@ seeded accounts are in `data/seed_users.json`:
 | Username | Role | Password (development) |
 | --- | --- | --- |
 | `admin` | ADMIN | `Admin123!` |
+| `manish` | ADMIN | `Manish123!` |
 | `analyst` | USER | `Analyst123!` |
 | `viewer` | USER | `Viewer123!` |
 

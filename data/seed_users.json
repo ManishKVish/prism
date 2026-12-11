@@ -9,6 +9,13 @@
       "virtual_key": "prism-sk-research-4d5e6f"
     },
     {
+      "username": "manish",
+      "display_name": "Manish",
+      "password": "Manish123!",
+      "role": "ADMIN",
+      "virtual_key": "prism-sk-research-4d5e6f"
+    },
+    {
       "username": "analyst",
       "display_name": "Research analyst",
       "password": "Analyst123!",
