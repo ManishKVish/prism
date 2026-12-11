@@ -70,9 +70,12 @@ set `PRISM_DATA_DIR`.
 For a live OpenRouter demo, put the key in `backend/.env.local` (copy
 `backend/.env.local.example`) and run `scripts/start-live.sh`. The script
 refuses to start without a key, waits for health, checks that `openrouter` is
-registered, and sends one real `cloud` request. Without the key the gateway
-starts anyway and drops the provider, so every `cloud` call fails. Steps and a
-failure table: `docs/DEMO.md`.
+registered, and sends one real `cloud` request. The gateway itself also refuses
+to boot when a stored key allows a model whose provider is not registered, so a
+manual start without the key fails with a clear message instead of dropping
+`cloud` without a word. Set `PRISM_STRICT_MODEL_PROVIDERS=false` to log that
+problem as an error and start anyway, which is useful for a mocks-only session.
+Steps and a failure table: `docs/DEMO.md`.
 
 ## Status (implemented and checked)
 
@@ -88,6 +91,7 @@ failure table: `docs/DEMO.md`.
 | Metering, request log, usage API | done |
 | Angular ops console: usage, request log, cache rate, provider health | done |
 | JWT sign-in, ADMIN/USER roles, admin-only dashboard | done |
+| Startup model check: a stored key that allows a model with no registered provider stops the boot | done |
 | Second Angular app `chat-client` on port 4400 | done |
 | Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done; live `cloud` calls, normal and streamed, on 2026-12-11; costs match OpenRouter's records |
 | Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |

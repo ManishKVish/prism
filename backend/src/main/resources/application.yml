@@ -43,6 +43,10 @@ prism:
   cache:
     ttl-hours: 24
     max-entries-per-key: 500
+  # Refuse to start when a stored key allows a model whose provider is not
+  # registered, for example cloud without OPENROUTER_API_KEY. Set false for a
+  # mocks-only session; the problem is then logged as an error.
+  strict-model-providers: ${PRISM_STRICT_MODEL_PROVIDERS:true}
   logging:
     bodies: false
 

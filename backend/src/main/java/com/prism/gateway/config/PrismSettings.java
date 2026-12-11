@@ -19,6 +19,7 @@ public class PrismSettings {
     private final long retryInitialBackoffMs;
     private final int cacheTtlHours;
     private final int cacheMaxEntriesPerKey;
+    private final boolean strictModelProviders;
 
     public PrismSettings(
             @Value("${prism.data-dir}") String dataDir,
@@ -30,7 +31,8 @@ public class PrismSettings {
             @Value("${prism.retry.max-attempts}") int retryMaxAttempts,
             @Value("${prism.retry.initial-backoff-ms}") long retryInitialBackoffMs,
             @Value("${prism.cache.ttl-hours}") int cacheTtlHours,
-            @Value("${prism.cache.max-entries-per-key}") int cacheMaxEntriesPerKey) {
+            @Value("${prism.cache.max-entries-per-key}") int cacheMaxEntriesPerKey,
+            @Value("${prism.strict-model-providers:true}") boolean strictModelProviders) {
         this.dataDir = Path.of(dataDir).toAbsolutePath().normalize();
         this.adminToken = adminToken;
         this.jwtSecret = jwtSecret;
@@ -41,6 +43,7 @@ public class PrismSettings {
         this.retryInitialBackoffMs = retryInitialBackoffMs;
         this.cacheTtlHours = cacheTtlHours;
         this.cacheMaxEntriesPerKey = cacheMaxEntriesPerKey;
+        this.strictModelProviders = strictModelProviders;
     }
 
     public Path dataDir() {
@@ -81,5 +84,10 @@ public class PrismSettings {
 
     public int cacheMaxEntriesPerKey() {
         return cacheMaxEntriesPerKey;
+    }
+
+    /** True: a model with no registered provider stops the start. Default true. */
+    public boolean strictModelProviders() {
+        return strictModelProviders;
     }
 }

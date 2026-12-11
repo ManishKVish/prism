@@ -61,6 +61,7 @@ not demo yet.
 | `STOPPED: No OPENROUTER_API_KEY` | key missing | put it in `backend/.env.local` |
 | `STOPPED: Port 8090 already has a gateway` | old process | `taskkill //PID <pid> //F` |
 | `STOPPED: ... without openrouter` | key empty or rejected | new key in `.env.local` |
+| `STOPPED: The gateway refused to start` | a stored key allows `cloud` and no key is set | put the key in `backend/.env.local`; `PRISM_STRICT_MODEL_PROVIDERS=false` starts with the mocks only |
 | `403 model_not_allowed` from the probe | old database | delete `backend/prism-db.mv.db`, start again |
 | `502` from the probe | upstream or credit | check the key and its limit on OpenRouter |
 | Chat says `Cannot reach the gateway` | gateway stopped | run `scripts/start-live.sh` |

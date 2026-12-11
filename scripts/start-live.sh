@@ -124,7 +124,24 @@ if grep -q 'Provider openrouter is not registered' "$LOG"; then
   fail "The gateway rejected the OpenRouter key at start (see $LOG). Create a new key at https://openrouter.ai/settings/keys."
 fi
 
-echo "Gateway up on http://127.0.0.1:$PORT (pid $PID), java $(java_major "$JAVA")."
+# On Git Bash for Windows $! is the launcher, not the JVM, so report the PID
+# that actually holds the port. The stop hint must work.
+LISTEN_PID=$(netstat -ano 2>/dev/null | grep -E "TCP.*:$PORT .*LISTENING" | awk '{print $NF}' | head -1)
+LISTEN_PID=${LISTEN_PID:-$PID}
+# The gateway's own model check runs just after the port opens. Wait for it so
+# a refusal cannot be hidden behind a stale log line.
+model_check=0
+for _ in $(seq 1 20); do
+  if grep -q 'Refusing to start' "$LOG"; then
+    grep -A6 'Refusing to start' "$LOG" >&2
+    fail "The gateway refused to start: a stored key allows a model with no registered provider (above)."
+  fi
+  if grep -q 'Model check passed' "$LOG"; then model_check=1; break; fi
+  sleep 1
+done
+[ "$model_check" = "1" ] || echo "WARN: no 'Model check passed' line after 20 s. Check $LOG." >&2
+
+echo "Gateway up on http://127.0.0.1:$PORT (pid $LISTEN_PID), java $(java_major "$JAVA")."
 echo "Key loaded from $([ -n "${OPENROUTER_API_KEY:-}" ] && echo environment || echo "$ENV_FILE"), ends ...${KEY: -4}."
 providers=$(printf '%s' "$adapters" | sed -E 's/.*Provider adapters ready: //')
 echo "Providers: ${providers:-unknown}"
@@ -164,4 +181,4 @@ fi
 
 echo ""
 echo "Console: http://127.0.0.1:4300   Chat: http://127.0.0.1:4400"
-echo "Stop the gateway: taskkill //PID $PID //F   (Unix: kill $PID)"
+echo "Stop the gateway: taskkill //PID $LISTEN_PID //F   (Unix: kill $LISTEN_PID)"

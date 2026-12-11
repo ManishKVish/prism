@@ -44,4 +44,9 @@ public class ProviderRegistry {
     public Optional<ProviderAdapter> adapter(String providerName) {
         return Optional.ofNullable(adapters.get(providerName));
     }
+
+    /** Names of the providers that have an adapter, in config order. */
+    public java.util.Set<String> registered() {
+        return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(adapters.keySet()));
+    }
 }
