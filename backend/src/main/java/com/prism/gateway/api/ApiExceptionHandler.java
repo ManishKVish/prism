@@ -19,6 +19,15 @@ public class ApiExceptionHandler {
                         "invalid_request_error"));
     }
 
+    /** An unknown path is a 404, not the catch-all 500 below. */
+    @ExceptionHandler({
+            org.springframework.web.servlet.resource.NoResourceFoundException.class,
+            org.springframework.web.servlet.NoHandlerFoundException.class})
+    public ResponseEntity<ApiModels.ErrorEnvelope> noSuchRoute(Exception e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiModels.ErrorEnvelope.of("No such route", "not_found_error"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiModels.ErrorEnvelope> unexpected(Exception e) {
         log.error("Unhandled gateway error", e);
