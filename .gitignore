@@ -1,0 +1,13 @@
+__pycache__/
+.DS_Store
+*.sqlite
+*.sqlite3
+*.db
+
+# Prism implementation
+backend/target/
+backend/prism-db*
+.env
+node_modules/
+dist/
+.angular/

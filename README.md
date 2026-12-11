@@ -1,0 +1,254 @@
+# Prism — LLM gateway with smart routing and a semantic cache
+
+Prism sits between your application and model providers. One OpenAI-compatible
+endpoint handles provider keys, model choice, failover, streaming, per-tenant
+budgets, cost metering and a semantic response cache.
+
+- **Backend:** Spring Boot 4.2 on Java 27, Maven.
+- **Frontend:** Angular ops console (not built yet — see Status).
+- **Store:** H2 file database by default; PostgreSQL works with a URL change.
+- **Upstreams:** the two provided mock providers, plus an OpenAI-compatible
+  adapter that can point at OpenRouter.
+
+## Status (implemented and checked)
+
+| Area | State |
+| --- | --- |
+| Load provided pricing, seed keys, provider/alias config | done |
+| `POST /v1/chat/completions`, non-streaming and streaming | done |
+| `x-prism-provider`, `x-prism-cache`, `x-prism-fallback`, `x-prism-cost-usd` | done |
+| Virtual key auth, allowlist, RPM/TPM limits, monthly budget | done |
+| Alias resolution with ordered fallbacks, retry with backoff, failover | done |
+| `auto` difficulty routing over `data/routing_eval.jsonl` | done (20/20) |
+| Per-key semantic cache | done for non-streaming requests |
+| Metering, request log, usage API | done |
+| Angular ops console: usage, request log, cache rate, provider health | done |
+| Spring AI adapter for OpenRouter | **not wired** (adapter is plain HTTP today) |
+
+## Setup
+
+Requirements: JDK 27 and Maven 3.9+. Check with `java -version`.
+
+```bash
+cd backend
+mvn test          # 17 unit tests
+mvn spring-boot:run
+```
+
+The gateway listens on port 8080. Set `SERVER_PORT=8090` if 8080 is taken.
+
+Data files are read from `../data` relative to `backend/`. Override with
+`PRISM_DATA_DIR=/path/to/data`.
+
+Environment variables:
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `SERVER_PORT` | `8080` | HTTP port |
+| `PRISM_DATA_DIR` | `../data` | price table, seed keys, provider config |
+| `PRISM_ADMIN_TOKEN` | `prism-admin-dev` | value for the `x-admin-token` header |
+| `PRISM_UPSTREAM_TIMEOUT_MS` | `8000` | per upstream call timeout |
+| `OPENROUTER_API_KEY` | unset | reserved for the OpenRouter adapter |
+
+Never commit provider keys. Put them in an ignored `.env` or a secret store.
+
+## Run the demo
+
+```bash
+python scripts/mock_provider.py --port 9001 --name alpha
+python scripts/mock_provider.py --port 9002 --name beta
+
+python scripts/smoke_test.py  --url http://localhost:8080 --key prism-sk-search-1a2b3c --model fast
+python scripts/load_test.py   --url http://localhost:8080 --key prism-sk-free-7g8h9i  --model fast \
+    --requests 30 --concurrency 10 --rpm-limit 10
+```
+
+Demo scenarios:
+
+- Budget: `prism-sk-budget-demo-0j1k2l` — first request 200, second 402
+  `budget_exceeded` (cache is off for this key on purpose).
+- Rate limit: `prism-sk-free-7g8h9i` allows 10 requests per minute.
+- Failover: `POST /admin/providers/alpha/inject {"mode":"down"}`, then a `fast`
+  request is served by `beta` with `x-prism-fallback: true`. Restore with
+  `{"mode":"ok"}`.
+- Smart routing: `model: "auto"` with `prism-sk-research-4d5e6f`, then read
+  `route_reason` in `GET /admin/logs`.
+
+## Real upstream: OpenRouter through Spring AI
+
+All demo traffic goes to the two mock providers. One extra provider, `openrouter`,
+is a real upstream. It is built with Spring AI's OpenAI client pointed at
+`https://openrouter.ai/api/v1`.
+
+The key comes from the environment only, never from the config file:
+
+```bash
+# Git Bash
+export OPENROUTER_API_KEY=sk-or-v1-...
+cd backend && SERVER_PORT=8090 java -jar target/prism-gateway-0.1.0.jar
+```
+
+Without that variable the provider is skipped at startup and logged as a warning,
+so the mocks stay the default for the demo. Coding-agent shells do not keep an
+export, so put it in your own shell or a `.env` you source before the run.
+
+Two aliases use it:
+
+| Alias | Primary | Fallback |
+| --- | --- | --- |
+| `cloud` | `openai/gpt-5-mini` | `openai/gpt-4.1-nano` |
+| `cloud-smart` | `openai/gpt-5` | `openai/gpt-5-mini` |
+
+The exact model ids also work as direct model names. Prices for these three
+models are in `data/model_pricing.json`, taken from OpenRouter's model list on
+2026-12-10.
+
+```bash
+curl -s http://localhost:8090/v1/chat/completions \
+  -H "Authorization: Bearer prism-sk-research-4d5e6f" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"cloud","messages":[{"role":"user","content":"Say hi."}]}'
+```
+
+The response header `x-prism-provider` shows `openrouter/openai/gpt-5-mini`.
+
+Limits you should know about:
+
+- Only the research key lists `cloud` in its allowlist. The database keeps the
+  allowlist it was seeded with, so an existing `backend/prism-db.mv.db` must be
+  deleted and rebuilt to pick up the new value.
+- OpenRouter does not always send token usage on a stream. When it is missing,
+  the adapter estimates from text length and logs it at debug level. Costs for
+  those requests are estimates, not provider-reported figures.
+- `google/gemini-2.5-flash` is no longer in OpenRouter's catalogue as of
+  2026-12-10, so the fallback is `openai/gpt-4.1-nano`.
+- The Spring AI client is built by hand, with retries turned off, so Prism keeps
+  ownership of retry, failover and metering.
+
+## Ops console (Angular)
+
+The console reads the admin plane and never touches provider keys.
+
+```bash
+cd frontend
+npm install
+npm start        # http://127.0.0.1:4300
+```
+
+It shows spend and tokens per key with a budget bar, the last 40 requests
+(provider, status, tokens, cost, cache, fallback, latency, retries), the 24-hour
+cache hit rate and per-provider health. It refreshes every 10 seconds, and the
+auto-refresh box turns that off. Provider health counts only traffic inside the
+window from `degradation.window_seconds` in the config (60 s by default), and the
+console shows that window length.
+
+Settings live in `frontend/src/app/config.ts`:
+
+- `API_BASE` — defaults to `http://localhost:8090`.
+- `ADMIN_TOKEN` — must match `PRISM_ADMIN_TOKEN` (default `prism-admin-dev`).
+
+The Angular CLI needs Node 24.15 or newer. If your shell exports `PORT`, the
+Angular dev server follows it instead of the port in `angular.json`, so run
+`unset PORT` first. The gateway accepts CORS requests from any loopback port;
+tighten `WebConfig` before any real deployment.
+
+The console is read-only. It cannot create keys, change budgets or call the
+data plane, so a demo token cannot be used to spend money.
+
+## API
+
+Data plane (OpenAI-compatible):
+
+- `POST /v1/chat/completions` — `model` is `fast`, `smart`, `auto`, or a model
+  name from the price table. `stream: true` returns SSE ending in `data: [DONE]`.
+
+Admin plane (header `x-admin-token`):
+
+- `GET /admin/usage?key=&from=&to=` — spend and token totals per key per month.
+- `GET /admin/logs?key=&limit=` — newest request log entries.
+- `GET /admin/cache/stats` — 24-hour hit rate.
+- `GET /admin/providers/health` — success/failure/fallback counts and average
+  latency per provider over a sliding window; the body names it in
+  `window_seconds`. Counts leave the window, so an old failure burst does not
+  keep a provider degraded.
+- `GET /admin/keys` — seeded tenants and their guardrails.
+- `GET /admin/routing/eval` — accuracy per routing case plus a length baseline.
+- `POST /admin/providers/{name}/inject` — forwards failure injection to a mock.
+
+Errors use the OpenAI shape `{"error":{"message","type","code"}}` with:
+401 `authentication_error`, 403 `model_not_allowed`, 404 `not_found_error`,
+429 `rate_limit_exceeded`, 402 `budget_exceeded`, 502 `upstream_error`.
+
+## Design decisions
+
+**Guard order.** auth → model resolution → allowlist → rate limit → budget →
+cache → upstream. Rejections are logged like any other request, so the log
+explains itself.
+
+**Budget accounting.** Admission reserves the known *input* cost with one
+conditional update: `spent + reserved + estimate <= budget`. Completion cost is
+unknown at admission, so a burst of in-flight requests can overshoot the budget
+by its own completion cost. This keeps the tiny-budget demo honest: the first
+request passes, the second is rejected. State is per key per calendar month,
+and the row is created on first use.
+
+**Rate limiting.** One lock-protected sliding window per key (60 s), in memory.
+Race-safe for a single instance; distributed limiting is out of scope.
+
+**Routing.** Aliases resolve to a primary plus an ordered fallback chain.
+`auto` scores reasoning markers ("prove", "design a", "trade-off", "estimate",
+"how you would confirm") against simple-task markers ("convert", "translate",
+"extract", "one-line"). Length is never a signal. The route reason is stored per
+request.
+
+**Retries and failover.** Transient failures (5xx, 429, connection errors) retry
+with exponential backoff (200 ms, 400 ms). A timeout is not retried on the same
+provider; the chain moves on. Failover is recorded in the log and the
+`x-prism-fallback` header.
+
+**Health-aware routing.** Before a call, the gateway drops providers whose error
+rate in the health window has reached `degradation.error_rate_threshold` (0.5)
+after at least 5 attempts, so a known bad provider is skipped instead of tried.
+If every provider in the chain is degraded, the chain is tried as-is: a request
+is never refused just because health looks bad. Skipping stops new samples, so a
+provider comes back when its old failures leave the window (60 s by
+`degradation.window_seconds`). All of this is in memory per instance.
+
+**Streaming.** The upstream body is read line by line and each `data:` frame is
+written and flushed immediately. Failover happens only before the first byte
+reaches the client. A mid-stream failure ends the stream with an error event and
+`data: [DONE]`, then logs `upstream_error`; outputs are never spliced from two
+providers. Usage is taken from the final upstream chunk.
+
+**Cache scoping.** Cache entries are keyed by virtual key *and* the alias used
+(`fast`/`smart`), and the lookup query filters on both, so a response can never
+cross tenants. The cache stores the full conversation text as the prompt, not
+just the last message, so multi-turn requests do not collide.
+
+**Cache matching.** A documented local substitute for an embedding model:
+lower-cased, stemmed, stopword-filtered tokens hashed into a 512-dimension
+vector. The score is `0.4 x cosine + 0.6 x containment`, minus a penalty for
+meaningful probe words the cached prompt does not contain (0.12 each, cap 0.36).
+The penalty is what keeps a freshly tagged prompt ("(a3f9c2b1) What is a load
+balancer?") from hitting an untagged entry. Threshold comes from the seed data
+(0.92 search, 0.85 free tier).
+
+**Known limitations.**
+
+- The matcher is lexical, not a real embedding model. It matches pair A but not
+  pair B of the provided paraphrase pairs (pair B shares only "annual plan").
+- Streaming requests always go upstream; only non-streaming responses are
+  cached, so a stream is never replayed from cache.
+- Rate limiting and budget locks are single-instance.
+- Prompt and response bodies are not logged; only counts, cost and metadata.
+- The OpenRouter path uses the Spring AI adapter, not the plain HTTP one, and
+  has not been run against a live key yet. When OpenRouter sends no usage on a
+  stream, token counts are estimated at about four characters per token.
+- The Spring AI stream queues chunks in memory until the gateway reads them.
+  The plain HTTP path reads with socket backpressure; a very slow client and a
+  long completion can use more memory on the Spring AI path.
+
+## Verification
+
+See `docs/VERIFICATION.md` for measured smoke, load, routing and failover
+results, including the exact accounting reconciliation.

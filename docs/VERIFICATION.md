@@ -1,0 +1,113 @@
+# Verification report (work in progress)
+
+Environment: Windows, JDK 27.0.1.1 (Temurin), Spring Boot 4.2.0, H2 file store,
+mock providers alpha (9001) and beta (9002). Gateway run on port 8090 because
+8080 was already in use by another local service.
+
+Run date: 2026-12-11 (local).
+
+## Unit tests
+
+`mvn test` — 17 tests, 0 failures.
+
+| Test | Cases |
+| --- | --- |
+| `CostCalculatorTest` | cost math, header form, unknown price, input-only floor |
+| `RateLimiterTest` | 20 threads x 5 attempts with a limit of 10 -> exactly 10 admitted; token window |
+| `RoutingEvalTest` | 20/20 labelled cases, length baseline 8/20 |
+| `SemanticCacheScoringTest` | pair A hit, salted repeat miss, 2FA near-miss, unrelated prompt, exact repeat |
+| `AliasRouterTest` | alias chain, auto -> smart, auto -> fast, unknown model |
+
+## Smoke test
+
+`python scripts/smoke_test.py --url http://localhost:8090 --key prism-sk-search-1a2b3c --model fast`
+
+```
+17 passed, 1 warnings, 0 failed
+```
+
+Only WARN: pair B paraphrase is a miss ("What is the refund policy for annual
+plans?" vs "If I bought an annual plan, can I get my money back?"). Pair A hits,
+which satisfies the "semantic, not exact-only" check. The lexical matcher cannot
+connect "refund" to "money back" without a real embedding model.
+
+## Load test and accounting
+
+`python scripts/load_test.py --url http://localhost:8090 --key prism-sk-free-7g8h9i --model fast --requests 30 --concurrency 10 --rpm-limit 10`
+
+| Metric | Result |
+| --- | --- |
+| accepted (200) | 10 |
+| rate limited (429) | 20 |
+| over-admission | 0 (10 accepted, limit 10) |
+| latency avg / p95 | 128 ms / 199 ms (earlier run: 302 ms / 375 ms) |
+
+Client-side totals vs `GET /admin/usage?key=prism-sk-free-7g8h9i`:
+
+| Field | Client | Usage API |
+| --- | --- | --- |
+| accepted requests | 10 | 10 |
+| prompt tokens | 120 | 120 |
+| completion tokens | 266 | 266 |
+| cost USD | 0.000178 | 0.0001776 |
+
+An earlier run reported 265 completion tokens and 0.000177 USD on both sides.
+The small drift is expected: every load-test request carries a random salt, so
+the mock picks a different reply template and a different completion length.
+
+Costs are stored at 12 decimal places; the header prints the same scale, so the
+figures reconcile exactly at the printed precision.
+
+## Routing eval
+
+`GET /admin/routing/eval` — total 20, correct 20, accuracy 1.000, length-only
+baseline (words > 45 => smart) 0.400. All 20 cases pass, including the traps
+`route_006`, `route_007`, `route_010` (long but trivial -> fast) and
+`route_011`, `route_012`, `route_013`, `route_019`, `route_020` (short but hard
+-> smart).
+
+## Failure drill
+
+| Check | Observed |
+| --- | --- |
+| Budget key, first request | 200 |
+| Budget key, second request | 402 `budget_exceeded` |
+| alpha down, `fast` request | served by `beta/beta-small`, `x-prism-fallback: true` |
+| cache isolation, same prompt, two keys | both `x-prism-cache: miss` |
+| streaming pacing | 24 chunks, first at 49 ms, median gap 21 ms, last at 482 ms |
+
+The streaming numbers match the mock provider's 20 ms per-token pacing, so the
+gateway is not buffering.
+
+## Ops console
+
+Angular 22 console at `http://127.0.0.1:4300`, built with `npm run build` and
+loaded in a browser. It renders the four seeded tenants, the request log, the
+cache hit rate and provider health from the admin endpoints. Every admin call
+returned 200 in the browser network log, with no console errors. A provider-down
+request showed `fallback: yes` and `beta` with `3 retries`.
+
+## OpenRouter through Spring AI
+
+- `SpringAiOpenRouterAdapterTest` runs the real Spring AI client against a local
+  HTTP server that speaks the OpenRouter format. Three cases pass: a completion
+  with usage, an SSE stream rebuilt as OpenAI chunks with a usage chunk, and a
+  429 from the provider turned into a transient `UpstreamException`.
+- End to end through the gateway, with the provider pointed at mock alpha and a
+  dummy key: `cloud` returned 200 with `x-prism-provider: openrouter/alpha-small`
+  and cost `$0.0000117` for 6 prompt and 18 completion tokens, which matches the
+  price table. The streamed request logged `status=ok`, 4 / 17 tokens and
+  `$0.0000108`, and the client received `[DONE]` after a usage chunk.
+- With `OPENROUTER_API_KEY` unset the provider is skipped at startup
+  (`Provider openrouter is not registered`), `fast` still returns 200 from the
+  mocks, and `cloud` returns 502
+  `Provider 'openrouter' is not registered: OPENROUTER_API_KEY is not set`.
+- Not verified: a live call to openrouter.ai, because no real key was available
+  here.
+
+## Not yet verified
+
+- A live OpenRouter call (the adapter was checked against a local server only).
+- Slow-provider timeout and flaky-provider retry under the `latency_ms` /
+  `fail_rate` injections (failover on `mode: down` is verified).
+- Restart persistence of keys, logs and usage.
