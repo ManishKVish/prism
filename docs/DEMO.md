@@ -4,15 +4,21 @@ Five minutes, in order. Steps 1 and 2 are the ones that break a demo.
 
 ## Once, before the demo
 
-1. **Key.** Put your OpenRouter key in `backend/.env.local`:
+1. **Credentials.** `python scripts/make_demo_secrets.py`. It writes
+   `data/local/` (gitignored) with generated passwords and keys, prints them
+   once, and writes `data/local/keys.env` for the scripts. Nothing secret is in
+   the repository. Keep the printed passwords; they are stored only as a hash.
+   If you have an older `backend/prism-db.mv.db`, delete it so the new values
+   seed.
+2. **Key.** Put your OpenRouter key in `backend/.env.local`:
    `OPENROUTER_API_KEY=sk-or-v1-...` (copy `backend/.env.local.example`).
    The file is gitignored. Check the key at
    `https://openrouter.ai/settings/keys`.
-2. **Build.** `cd backend && mvn -q package -DskipTests`.
-3. **Database.** A database with `cloud` in the research key's allowlist. The
+3. **Build.** `cd backend && mvn -q package -DskipTests`.
+4. **Database.** A database with `cloud` in the research key's allowlist. The
    seed makes one on first start. An older `backend/prism-db.mv.db` may refuse
    `cloud` with 403 `model_not_allowed`; delete it and start again, or the
-   probe in step 4 will tell you.
+   probe at the end of `scripts/start-live.sh` will tell you.
 
 ## Start
 
@@ -42,8 +48,8 @@ not demo yet.
 
 ## Show
 
-1. **Chat** (`http://127.0.0.1:4400`): sign in `manish` / `Manish123!`. Pick
-   `cloud`. Ask a question. Under the answer you should see
+1. **Chat** (`http://127.0.0.1:4400`): sign in `manish` with the password the
+   generator printed. Pick `cloud`. Ask a question. Under the answer you should see
    `provider openrouter/openai/gpt-5-mini`, a cost, tokens and wall time.
 2. **Same prompt again** with `cloud`: `cache hit`, and cost 0. This shows the
    cache.
@@ -65,6 +71,7 @@ not demo yet.
 | `403 model_not_allowed` from the probe | old database | delete `backend/prism-db.mv.db`, start again |
 | `502` from the probe | upstream or credit | check the key and its limit on OpenRouter |
 | Chat says `Cannot reach the gateway` | gateway stopped | run `scripts/start-live.sh` |
+| Sign-in says `Invalid username or password` | the store was seeded before the generator ran, or the password is from another run | delete `backend/prism-db.mv.db`, run the generator with `--force`, start again |
 | `UnsupportedClassVersionError` in the log | `JAVA_HOME` or `PATH` holds an old JDK | the script picks a JDK 27 when it can find one; if it stops with `No JDK 27 found`, install JDK 27 and point `JAVA_HOME` at it |
 
 ## Cost

@@ -16,6 +16,9 @@ You need JDK 27, Maven 3.9+ and Node 24.15+. Run these in five terminals from
 the repository root.
 
 ```bash
+# 0. Local demo credentials, once. Generated, printed, and gitignored.
+python scripts/make_demo_secrets.py
+
 # 1. Mock providers
 python scripts/mock_provider.py --port 9001 --name alpha
 python scripts/mock_provider.py --port 9002 --name beta
@@ -36,29 +39,32 @@ npx ng serve chat-client
 ```
 
 ```bash
-# 5. First request
+# 5. First request (the keys live in data/local/keys.env, not in git)
+source data/local/keys.env
 curl -s http://localhost:8090/v1/chat/completions \
-  -H "Authorization: Bearer prism-sk-search-1a2b3c" \
+  -H "Authorization: Bearer $PRISM_KEY_SEARCH" \
   -H "Content-Type: application/json" \
   -d '{"model":"fast","messages":[{"role":"user","content":"Say hi."}]}'
 ```
 
-The first start creates `backend/prism-db.mv.db` and loads the sample keys from
-`data/seed_keys.json`. Delete that file to start from a clean store.
+The first start creates `backend/prism-db.mv.db` and seeds it from
+`data/local/seed_keys.json` when that file exists. The files in `data/` are
+templates with no credentials, so a copy of this repository cannot sign in or
+spend anything. `scripts/make_demo_secrets.py` makes the local copies, prints
+the passwords once, and writes the keys to `data/local/keys.env`. Delete the
+database to start from a clean store.
 
 Both Angular apps sign in with a username and password and receive a JWT. The
-seeded accounts are in `data/seed_users.json`:
+accounts are `admin`, `manish` (both ADMIN), `analyst` and `viewer` (USER).
+Their passwords are the ones the generator printed; it stores only a PBKDF2
+hash on the server. Lost them? Run the generator with `--force`, delete the
+database, and start again.
 
-| Username | Role | Password (development) |
-| --- | --- | --- |
-| `admin` | ADMIN | `Admin123!` |
-| `manish` | ADMIN | `Manish123!` |
-| `analyst` | USER | `Analyst123!` |
-| `viewer` | USER | `Viewer123!` |
-
-Only ADMIN sees the dashboard; a USER gets the no-access page. Change these
-passwords before any real deployment. Five failed sign-ins for one username
-and client address in a minute return 429 until the window clears.
+Only ADMIN sees the dashboard; a USER gets the no-access page. Five failed
+sign-ins for one username and client address in a minute return 429 until the
+window clears. The key strings printed in `PRISM_PROBLEM_STATEMENT.md` and
+`docs/capstone-pack.md` are the pack's examples: this repository no longer seeds
+them, and every key from an earlier revision is now dead.
 
 The repository holds no working admin token or JWT secret. The scripts sign in
 through `POST /auth/login` like the console does. `x-admin-token` works only
@@ -133,15 +139,16 @@ Never commit provider keys. Put them in an ignored `.env` or a secret store.
 python scripts/mock_provider.py --port 9001 --name alpha
 python scripts/mock_provider.py --port 9002 --name beta
 
-python scripts/smoke_test.py  --url http://localhost:8080 --key prism-sk-search-1a2b3c --model fast
-python scripts/load_test.py   --url http://localhost:8080 --key prism-sk-free-7g8h9i  --model fast \
+source data/local/keys.env
+python scripts/smoke_test.py  --url http://localhost:8080 --key "$PRISM_KEY_SEARCH" --model fast
+python scripts/load_test.py   --url http://localhost:8080 --key "$PRISM_KEY_FREE_TIER" --model fast \
     --requests 30 --concurrency 10 --rpm-limit 10
 ```
 
 To reproduce the failover, timeout and health-skip checks in one run:
 
 ```bash
-python scripts/drill.py --url http://localhost:8090 --key prism-sk-research-4d5e6f
+python scripts/drill.py --url http://localhost:8090 --key "$PRISM_KEY_RESEARCH"
 ```
 
 The script signs in as `admin` (change that with `--username` and `--password`).
@@ -150,13 +157,13 @@ off, or a repeated prompt hides the routing under test.
 
 Demo scenarios:
 
-- Budget: `prism-sk-budget-demo-0j1k2l` — first request 200, second 402
+- Budget: `$PRISM_KEY_BUDGET_DEMO` — first request 200, second 402
   `budget_exceeded` (cache is off for this key on purpose).
-- Rate limit: `prism-sk-free-7g8h9i` allows 10 requests per minute.
+- Rate limit: `$PRISM_KEY_FREE_TIER` allows 10 requests per minute.
 - Failover: `POST /admin/providers/alpha/inject {"mode":"down"}`, then a `fast`
   request is served by `beta` with `x-prism-fallback: true`. Restore with
   `{"mode":"ok"}`.
-- Smart routing: `model: "auto"` with `prism-sk-research-4d5e6f`, then read
+- Smart routing: `model: "auto"` with `$PRISM_KEY_RESEARCH`, then read
   `route_reason` in `GET /admin/logs`.
 
 ## Real upstream: OpenRouter through Spring AI
@@ -195,7 +202,7 @@ models are in `data/model_pricing.json`, taken from OpenRouter's model list on
 
 ```bash
 curl -s http://localhost:8090/v1/chat/completions \
-  -H "Authorization: Bearer prism-sk-research-4d5e6f" \
+  -H "Authorization: Bearer $PRISM_KEY_RESEARCH" \
   -H "Content-Type: application/json" \
   -d '{"model":"cloud","messages":[{"role":"user","content":"Say hi."}]}'
 ```

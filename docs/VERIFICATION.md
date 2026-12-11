@@ -4,6 +4,11 @@ Environment: Windows, JDK 27.0.1.1 (Temurin), Spring Boot 4.2.0, H2 file store,
 mock providers alpha (9001) and beta (9002). Gateway run on port 8090 because
 8080 was already in use by another local service.
 
+Note: the keys named in this report are the values that were seeded when it was
+written. The seed files now hold no credentials, and the local seed generates
+different values, so those keys no longer work. Use the keys in
+`data/local/keys.env` when you repeat a command.
+
 Run date: 2026-12-11 (local).
 
 ## Unit tests
