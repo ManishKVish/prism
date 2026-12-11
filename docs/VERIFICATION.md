@@ -8,11 +8,13 @@ Run date: 2026-12-11 (local).
 
 ## Unit tests
 
-`mvn test` — 17 tests, 0 failures.
+`mvn test` — 36 tests, 0 failures.
 
 | Test | Cases |
 | --- | --- |
 | `CostCalculatorTest` | cost math, header form, unknown price, input-only floor |
+| `ProviderHealthTest` | window, threshold, recovery, p95 latency skip, nearest-rank p95 |
+| `SpringAiOpenRouterAdapterTest` | completion, stream, 429, mid-stream error, stall |
 | `RateLimiterTest` | 20 threads x 5 attempts with a limit of 10 -> exactly 10 admitted; token window |
 | `RoutingEvalTest` | 20/20 labelled cases, length baseline 8/20 |
 | `SemanticCacheScoringTest` | pair A hit, salted repeat miss, 2FA near-miss, unrelated prompt, exact repeat |
@@ -79,6 +81,37 @@ baseline (words > 45 => smart) 0.400. All 20 cases pass, including the traps
 The streaming numbers match the mock provider's 20 ms per-token pacing, so the
 gateway is not buffering.
 
+## Reproducible degradation drills
+
+```bash
+python scripts/drill.py --url http://localhost:8090 --key prism-sk-research-4d5e6f
+```
+
+The script resets both mocks, waits out the health window if a past run left
+failures behind, runs the three drills, and always restores the mocks in a
+`finally` block. It needs no dependencies.
+
+Run on 2026-12-11 against the gateway on 8090 (upstream timeout 8000 ms):
+
+| Drill | Injected | Observed |
+| --- | --- | --- |
+| Failover | alpha `{"mode":"down"}` | 200, `x-prism-provider: beta/beta-small`, `x-prism-fallback: true`, `x-prism-cache: miss`, `x-prism-cost-usd: 0.0000067` |
+| Timeout | both mocks `latency_ms: 10000` | 502 `upstream_error`, message "Provider beta timed out"; gateway log latency 16003 ms with `retries=2` |
+| Health skip | alpha `fail_rate: 1.0`, 3 requests | all 200 from beta; alpha `failed=6`, `error_rate=1.0`, `healthy=false`; the next request took 25 ms and left alpha `failed` at 6 |
+
+Result: 18 passed, 0 failed. The skipped request never reached alpha, which is
+the point of the check: the health window removes the provider before the call,
+so the client does not pay for two failed attempts.
+
+Two honest notes on the timeout row:
+
+- A fully timed-out chain returns **502** `upstream_error` with "timed out" in
+the message, not 504. 504 is the internal `UpstreamException` status; the client
+contract maps an exhausted chain to 502.
+- The gateway's own log records 16003 ms for two 8 s attempts, but the client
+wall clock was 20172 ms. The extra ~4 s is outside the logged request and I did
+not trace it. The 16 s figure comes from the log, not from the stopwatch.
+
 ## Ops console
 
 Angular 22 console at `http://127.0.0.1:4300`, built with `npm run build` and
@@ -108,6 +141,6 @@ request showed `fallback: yes` and `beta` with `3 retries`.
 ## Not yet verified
 
 - A live OpenRouter call (the adapter was checked against a local server only).
-- Slow-provider timeout and flaky-provider retry under the `latency_ms` /
-  `fail_rate` injections (failover on `mode: down` is verified).
+- The p95 latency skip end to end. It has unit tests only; the drills above
+  cover the error-rate path, which skips a provider with the same call.
 - Restart persistence of keys, logs and usage.

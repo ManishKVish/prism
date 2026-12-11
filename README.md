@@ -104,6 +104,15 @@ python scripts/load_test.py   --url http://localhost:8080 --key prism-sk-free-7g
     --requests 30 --concurrency 10 --rpm-limit 10
 ```
 
+To reproduce the failover, timeout and health-skip checks in one run:
+
+```bash
+python scripts/drill.py --url http://localhost:8090 --key prism-sk-research-4d5e6f
+```
+
+The script restores both mocks when it ends, even after a failure. Use a key
+with cache off, or a repeated prompt hides the routing under test.
+
 Demo scenarios:
 
 - Budget: `prism-sk-budget-demo-0j1k2l` — first request 200, second 402
