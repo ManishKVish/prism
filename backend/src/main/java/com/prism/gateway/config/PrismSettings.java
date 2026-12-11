@@ -1,0 +1,71 @@
+package com.prism.gateway.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.nio.file.Path;
+
+/** Runtime settings taken from application.yml, with env overrides. */
+@Component
+public class PrismSettings {
+
+    private final Path dataDir;
+    private final String adminToken;
+    private final long upstreamTimeoutMs;
+    private final long connectTimeoutMs;
+    private final int retryMaxAttempts;
+    private final long retryInitialBackoffMs;
+    private final int cacheTtlHours;
+    private final int cacheMaxEntriesPerKey;
+
+    public PrismSettings(
+            @Value("${prism.data-dir}") String dataDir,
+            @Value("${prism.admin-token}") String adminToken,
+            @Value("${prism.upstream-timeout-ms}") long upstreamTimeoutMs,
+            @Value("${prism.connect-timeout-ms}") long connectTimeoutMs,
+            @Value("${prism.retry.max-attempts}") int retryMaxAttempts,
+            @Value("${prism.retry.initial-backoff-ms}") long retryInitialBackoffMs,
+            @Value("${prism.cache.ttl-hours}") int cacheTtlHours,
+            @Value("${prism.cache.max-entries-per-key}") int cacheMaxEntriesPerKey) {
+        this.dataDir = Path.of(dataDir).toAbsolutePath().normalize();
+        this.adminToken = adminToken;
+        this.upstreamTimeoutMs = upstreamTimeoutMs;
+        this.connectTimeoutMs = connectTimeoutMs;
+        this.retryMaxAttempts = retryMaxAttempts;
+        this.retryInitialBackoffMs = retryInitialBackoffMs;
+        this.cacheTtlHours = cacheTtlHours;
+        this.cacheMaxEntriesPerKey = cacheMaxEntriesPerKey;
+    }
+
+    public Path dataDir() {
+        return dataDir;
+    }
+
+    public String adminToken() {
+        return adminToken;
+    }
+
+    public long upstreamTimeoutMs() {
+        return upstreamTimeoutMs;
+    }
+
+    public long connectTimeoutMs() {
+        return connectTimeoutMs;
+    }
+
+    public int retryMaxAttempts() {
+        return retryMaxAttempts;
+    }
+
+    public long retryInitialBackoffMs() {
+        return retryInitialBackoffMs;
+    }
+
+    public int cacheTtlHours() {
+        return cacheTtlHours;
+    }
+
+    public int cacheMaxEntriesPerKey() {
+        return cacheMaxEntriesPerKey;
+    }
+}
