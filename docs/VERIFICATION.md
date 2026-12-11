@@ -8,7 +8,7 @@ Run date: 2026-12-11 (local).
 
 ## Unit tests
 
-`mvn test` — 36 tests, 0 failures.
+`mvn test` — 35 tests, 0 failures.
 
 | Test | Cases |
 | --- | --- |

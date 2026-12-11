@@ -64,7 +64,8 @@ set `PRISM_DATA_DIR`.
 | Metering, request log, usage API | done |
 | Angular ops console: usage, request log, cache rate, provider health | done |
 | Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done (needs `OPENROUTER_API_KEY`) |
-| Provider health sliding window and health-aware routing | done |
+| Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |
+| Spring AI stream bridge with a per-line deadline | done: a silent provider fails with 504 instead of hanging |
 
 ## Setup
 
@@ -72,7 +73,7 @@ Requirements: JDK 27 and Maven 3.9+. Check with `java -version`.
 
 ```bash
 cd backend
-mvn test          # 32 tests
+mvn test          # 35 tests
 mvn spring-boot:run
 ```
 
@@ -89,7 +90,7 @@ Environment variables:
 | `PRISM_DATA_DIR` | `../data` | price table, seed keys, provider config |
 | `PRISM_ADMIN_TOKEN` | `prism-admin-dev` | value for the `x-admin-token` header |
 | `PRISM_UPSTREAM_TIMEOUT_MS` | `8000` | per upstream call timeout |
-| `OPENROUTER_API_KEY` | unset | reserved for the OpenRouter adapter |
+| `OPENROUTER_API_KEY` | unset | key for the `openrouter` provider; without it that provider is skipped |
 
 Never commit provider keys. Put them in an ignored `.env` or a secret store.
 

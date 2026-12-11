@@ -84,6 +84,7 @@ Expected behavior:
 - Respond with `Content-Type: text/event-stream`.
 - Forward upstream chunks as they arrive (OpenAI chunk objects in `data:` lines) — no buffering the full completion.
 - Terminate with `data: [DONE]`.
+- A provider that stops sending lines is cut off by a per-line deadline and the stream ends with an error event, not a hang. Failover happens only before the first chunk; a stream is never spliced from two providers.
 - Record usage and cost for streamed requests too (the mock providers include `usage` in the final chunk).
 - Headers are sent before the body, so the cost is not known yet: `x-prism-cost-usd` is not required on streaming responses. `x-prism-provider`, `x-prism-cache`, and `x-prism-fallback` are still required up front, and the stream's final cost must be recorded in the request log and usage API.
 

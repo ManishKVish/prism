@@ -85,6 +85,8 @@ flowchart TB
 ## Notes
 
 - Streaming is pass-through SSE. The cost header is only final when the stream ends.
+- The Spring AI stream bridge keeps its own deadline for each line. Reactor's `timeout` does not fire while the HTTP body read blocks, so a provider that goes quiet is reported as a 504 after the deadline instead of holding the reader forever. Disposal runs on a virtual thread, so closing a stuck stream does not block the request thread.
+- The console is read-only. Every admin route needs `x-admin-token`.
 - Cache entries are keyed by tenant scope + embedding; similarity threshold and TTL are config.
 - Rate limit and budget checks are one atomic step per request so concurrent load cannot over-admit.
 - Provider health is a sliding window of timestamped events, in memory. Routing reads it before a call. When every candidate is degraded the full chain is still tried.
