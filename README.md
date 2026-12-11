@@ -67,6 +67,13 @@ when you set `PRISM_ADMIN_TOKEN` yourself.
 The gateway reads `../data` relative to `backend/`. If you move the folders,
 set `PRISM_DATA_DIR`.
 
+For a live OpenRouter demo, put the key in `backend/.env.local` (copy
+`backend/.env.local.example`) and run `scripts/start-live.sh`. The script
+refuses to start without a key, waits for health, checks that `openrouter` is
+registered, and sends one real `cloud` request. Without the key the gateway
+starts anyway and drops the provider, so every `cloud` call fails. Steps and a
+failure table: `docs/DEMO.md`.
+
 ## Status (implemented and checked)
 
 | Area | State |
