@@ -82,7 +82,7 @@ set `PRISM_DATA_DIR`.
 | Angular ops console: usage, request log, cache rate, provider health | done |
 | JWT sign-in, ADMIN/USER roles, admin-only dashboard | done |
 | Second Angular app `chat-client` on port 4400 | done |
-| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | built; checked against a local server only, not a live key |
+| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done; one live `cloud` call on 2026-12-11, cost matches OpenRouter's record |
 | Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |
 | Spring AI stream bridge with a per-line deadline | done: a silent provider fails with 504 instead of hanging |
 
@@ -154,10 +154,10 @@ All demo traffic goes to the two mock providers. One extra provider, `openrouter
 is a real upstream. It is built with Spring AI's OpenAI client pointed at
 `https://openrouter.ai/api/v1`.
 
-This path has not been run against openrouter.ai with a live key. The adapter is
-checked against a local server that speaks the same format, and an end-to-end
-run through the gateway used mock alpha as the upstream; see
-`docs/VERIFICATION.md`.
+This path was run against openrouter.ai with a real key on 2026-12-11. The
+`cloud` request returned 200, and the cost in `x-prism-cost-usd` matched the
+amount OpenRouter billed for that request exactly. The adapter is also checked
+against a local server that speaks the same format; see `docs/VERIFICATION.md`.
 
 The key comes from the environment only, never from the config file:
 
@@ -191,6 +191,22 @@ curl -s http://localhost:8090/v1/chat/completions \
 
 The response header `x-prism-provider` shows `openrouter/openai/gpt-5-mini`.
 
+Measured on 2026-12-11: a fresh database on port 8091, one `cloud` request with
+`max_tokens: 64` and the prompt "Reply with exactly one short sentence: name the
+capital of France."
+
+| Figure | Prism | OpenRouter record for the same request |
+| --- | --- | --- |
+| Status and time | 200 in 5.01 s | - |
+| Provider | `openrouter/openai/gpt-5-mini` | `openai/gpt-5-mini-2025-08-07` |
+| Prompt tokens | 19 | 19 native |
+| Completion tokens | 64 | 64 native, all of them reasoning |
+| Cost | `$0.00013275` | `$0.00013275` |
+
+The price table gives 19 x $0.25/1M + 64 x $2.00/1M = $0.00013275, so the
+gateway's figure and the billed figure agree to every digit. The reply text was
+empty because the model spent the whole `max_tokens` budget on reasoning.
+
 Limits you should know about:
 
 - Only the research key lists `cloud` in its allowlist. The database keeps the
@@ -199,6 +215,9 @@ Limits you should know about:
 - OpenRouter does not always send token usage on a stream. When it is missing,
   the adapter estimates from text length and logs it at debug level. Costs for
   those requests are estimates, not provider-reported figures.
+- OpenRouter's generation record lists two token counts: native (19 prompt, 64
+  completion) and its own (17 prompt, 97 completion). The bill follows the
+  native counts, so check costs against those.
 - `google/gemini-2.5-flash` is no longer in OpenRouter's catalogue as of
   2026-12-10, so the fallback is `openai/gpt-4.1-nano`.
 - The Spring AI client is built by hand, with retries turned off, so Prism keeps
@@ -372,9 +391,10 @@ balancer?") from hitting an untagged entry. Threshold comes from the seed data
   cached, so a stream is never replayed from cache.
 - Rate limiting and budget locks are single-instance.
 - Prompt and response bodies are not logged; only counts, cost and metadata.
-- The OpenRouter path uses the Spring AI adapter, not the plain HTTP one, and
-  has not been run against a live key yet. When OpenRouter sends no usage on a
-  stream, token counts are estimated at about four characters per token.
+- The OpenRouter path uses the Spring AI adapter, not the plain HTTP one. It was
+  run live once, for a non-streaming `cloud` request. The streamed path has only
+  local-server tests. When OpenRouter sends no usage on a stream, token counts
+  are estimated at about four characters per token.
 - The Spring AI stream queues chunks in memory until the gateway reads them.
   The plain HTTP path reads with socket backpressure; a very slow client and a
   long completion can use more memory on the Spring AI path.

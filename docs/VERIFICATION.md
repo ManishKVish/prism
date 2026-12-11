@@ -162,12 +162,28 @@ request showed `fallback: yes` and `beta` with `3 retries`.
   (`Provider openrouter is not registered`), `fast` still returns 200 from the
   mocks, and `cloud` returns 502
   `Provider 'openrouter' is not registered: OPENROUTER_API_KEY is not set`.
-- Not verified: a live call to openrouter.ai, because no real key was available
-  here.
+- Live call on 2026-12-11: fresh database (no seeded history) on port 8091,
+  fresh JVM, real key in `OPENROUTER_API_KEY`, one `cloud` request with
+  `max_tokens: 64`. Result: HTTP 200 in 5.01 s, `x-prism-provider:
+  openrouter/openai/gpt-5-mini`, `x-prism-cache: miss`, `x-prism-fallback:
+  false`, `x-prism-cost-usd: 0.00013275`, usage 19 prompt + 64 completion = 83.
+- The same request in OpenRouter's `GET /api/v1/generation?id=gen-...` record:
+  served by `openai/gpt-5-mini-2025-08-07`, `native_tokens_prompt: 19`,
+  `native_tokens_completion: 64` (`native_tokens_reasoning: 64`),
+  `finish_reason: length`, `usage: 0.00013275`. The billed cost and the gateway
+  header have the same value.
+- Price check: `data/model_pricing.json` holds $0.25 input and $2.00 output per
+  1M for `openai/gpt-5-mini`. OpenRouter's `/api/v1/models` returns
+  `0.00000025` and `0.000002` per token, the same prices. 19 x 0.25/1M +
+  64 x 2.00/1M = 0.00013275, which matches both figures.
+- The reply text was empty: the model spent all 64 completion tokens on
+  reasoning, so `finish_reason` was `length`, not `stop`. This is a model
+  behaviour, not a gateway error.
 
 ## Not yet verified
 
-- A live OpenRouter call (the adapter was checked against a local server only).
+- A live OpenRouter stream. Only the non-streaming `cloud` call was run live;
+  streaming has local-server tests only.
 - The p95 latency skip end to end. It has unit tests only; the drills above
   cover the error-rate path, which skips a provider with the same call.
 - Restart persistence of keys, logs and usage.
