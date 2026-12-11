@@ -22,7 +22,13 @@ JAR="$BACKEND/target/prism-gateway-0.1.0.jar"
 ENV_FILE="$BACKEND/.env.local"
 PORT=8090
 PROBE=1
-PROBE_KEY=${PRISM_PROBE_KEY:-prism-sk-research-4d5e6f}
+# The probe needs a key from the local seed, never one from the repository.
+PROBE_KEY=${PRISM_PROBE_KEY:-}
+KEYS_ENV="$ROOT/data/local/keys.env"
+if [ -z "$PROBE_KEY" ] && [ -f "$KEYS_ENV" ]; then
+  key_line=$(grep -E '^PRISM_KEY_RESEARCH=' "$KEYS_ENV" | tail -1 | tr -d '\r')
+  PROBE_KEY=${key_line#*=}
+fi
 LOG=${PRISM_LOG:-${TMPDIR:-/tmp}/prism-gateway-live.log}
 
 for arg in "$@"; do
@@ -148,6 +154,11 @@ echo "Providers: ${providers:-unknown}"
 echo "Log: $LOG"
 
 # ---- 6. real cloud request (paid, about $0.0001) --------------------------
+if [ "$PROBE" = "1" ] && [ -z "$PROBE_KEY" ]; then
+  echo "Probe skipped: no research key. Run scripts/make_demo_secrets.py, or set PRISM_PROBE_KEY in $ENV_FILE." >&2
+  PROBE=0
+fi
+
 if [ "$PROBE" = "1" ]; then
   hdr=$(mktemp); body=$(mktemp)
   code=$(curl -s -m 90 -D "$hdr" -o "$body" -w '%{http_code}' \

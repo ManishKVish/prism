@@ -3,6 +3,7 @@ package com.prism.gateway.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** Runtime settings taken from application.yml, with env overrides. */
@@ -48,6 +49,16 @@ public class PrismSettings {
 
     public Path dataDir() {
         return dataDir;
+    }
+
+    /**
+     * A seed file, taken from {@code data/local/} when that copy exists. The
+     * repository holds templates without credentials; the local copies made by
+     * scripts/make_demo_secrets.py hold the working values and are gitignored.
+     */
+    public Path seedFile(String name) {
+        Path local = dataDir.resolve("local").resolve(name);
+        return Files.isRegularFile(local) ? local : dataDir.resolve(name);
     }
 
     public String adminToken() {

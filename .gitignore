@@ -7,6 +7,8 @@ __pycache__/
 # Prism implementation
 backend/target/
 backend/prism-db*
+# Local demo credentials made by scripts/make_demo_secrets.py
+/data/local/
 .env
 .env.local
 *.key

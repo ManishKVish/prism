@@ -39,14 +39,21 @@ public class UserSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        Path file = settings.dataDir().resolve("seed_users.json");
+        Path file = settings.seedFile("seed_users.json");
         Map<String, Object> root = JsonSupport.readObject(file, mapper);
         int created = 0;
+        int skipped = 0;
         for (Object raw : JsonSupport.asList(root.get("users"))) {
             Map<String, Object> entry = JsonSupport.asMap(raw);
             String username = JsonSupport.str(entry.get("username"));
             String password = JsonSupport.str(entry.get("password"));
-            if (username == null || password == null || users.existsById(username)) {
+            if (username == null || password == null || password.isBlank()
+                    || JsonSupport.str(entry.get("virtual_key")) == null
+                    || JsonSupport.str(entry.get("virtual_key")).isBlank()) {
+                skipped++;
+                continue;
+            }
+            if (users.existsById(username)) {
                 continue;
             }
             String role = JsonSupport.str(entry.get("role"));
@@ -59,6 +66,11 @@ public class UserSeeder implements ApplicationRunner {
                     JsonSupport.str(entry.get("virtual_key"))));
             created++;
         }
-        log.info("Seeded {} new users ({} total)", created, users.count());
+        log.info("Seeded {} new users from {} ({} total)", created, file, users.count());
+        if (skipped > 0) {
+            log.warn("Skipped {} user(s) with no password or key in {}. The repository holds only a template; "
+                    + "run 'python scripts/make_demo_secrets.py' and delete the database to seed real accounts.",
+                    skipped, file);
+        }
     }
 }

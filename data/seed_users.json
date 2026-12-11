@@ -1,33 +1,37 @@
 {
-  "_comment": "Development accounts. Passwords are plain here and hashed with PBKDF2 at seed time. Change them before any real deployment. role is ADMIN or USER; only ADMIN can open the ops console. virtual_key is the tenant the chat client spends through, so the browser never sees a key.",
+  "_comment": "Template only: no passwords and no working keys are stored here. Run `python scripts/make_demo_secrets.py` once; it writes data/local/seed_users.json with generated passwords and links each account to a generated key by team. The gateway reads that file instead. role is ADMIN or USER; only ADMIN can open the ops console.",
   "users": [
     {
       "username": "admin",
       "display_name": "Ops admin",
-      "password": "Admin123!",
+      "password": "",
       "role": "ADMIN",
-      "virtual_key": "prism-sk-research-4d5e6f"
+      "virtual_key": "",
+      "virtual_key_team": "research"
     },
     {
       "username": "manish",
       "display_name": "Manish",
-      "password": "Manish123!",
+      "password": "",
       "role": "ADMIN",
-      "virtual_key": "prism-sk-research-4d5e6f"
+      "virtual_key": "",
+      "virtual_key_team": "research"
     },
     {
       "username": "analyst",
       "display_name": "Research analyst",
-      "password": "Analyst123!",
+      "password": "",
       "role": "USER",
-      "virtual_key": "prism-sk-research-4d5e6f"
+      "virtual_key": "",
+      "virtual_key_team": "research"
     },
     {
       "username": "viewer",
       "display_name": "Free-tier user",
-      "password": "Viewer123!",
+      "password": "",
       "role": "USER",
-      "virtual_key": "prism-sk-free-7g8h9i"
+      "virtual_key": "",
+      "virtual_key_team": "free-tier"
     }
   ]
 }

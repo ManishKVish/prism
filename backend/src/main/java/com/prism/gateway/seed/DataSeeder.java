@@ -38,13 +38,18 @@ public class DataSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        Path file = settings.dataDir().resolve("seed_keys.json");
+        Path file = settings.seedFile("seed_keys.json");
         Map<String, Object> root = JsonSupport.readObject(file, mapper);
         int created = 0;
+        int skipped = 0;
         for (Object raw : JsonSupport.asList(root.get("tenants"))) {
             Map<String, Object> tenant = JsonSupport.asMap(raw);
             String virtualKey = JsonSupport.str(tenant.get("virtual_key"));
-            if (virtualKey == null || keys.existsById(virtualKey)) {
+            if (virtualKey == null || virtualKey.isBlank()) {
+                skipped++;
+                continue;
+            }
+            if (keys.existsById(virtualKey)) {
                 continue;
             }
             Map<String, Object> limits = JsonSupport.asMap(tenant.get("rate_limit"));
@@ -62,6 +67,11 @@ public class DataSeeder implements ApplicationRunner {
                     threshold));
             created++;
         }
-        log.info("Seeded {} new virtual keys ({} total in store)", created, keys.count());
+        log.info("Seeded {} new virtual keys from {} ({} total in store)", created, file, keys.count());
+        if (skipped > 0) {
+            log.warn("Skipped {} tenant(s) with no key in {}. The repository holds only a template; "
+                    + "run 'python scripts/make_demo_secrets.py' and delete the database to seed real keys.",
+                    skipped, file);
+        }
     }
 }

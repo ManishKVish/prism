@@ -1,9 +1,9 @@
 {
-  "_comment": "Four sample tenants to seed your database. Key values are examples - generate your own securely. Budgets are monthly, in USD. The budget-demo key has a deliberately tiny budget (less than one request's cost at the mock prices) so the budget_exceeded rejection is easy to demo live; its cache is disabled so a $0 cache hit cannot mask the rejection.",
+  "_comment": "Template only: it holds no working key, so a reader of this repository cannot spend anything. Run `python scripts/make_demo_secrets.py` once; it writes data/local/seed_keys.json with generated keys, and the gateway reads that file instead. The four tenants, their budgets, limits and allowlists match the capstone pack.",
   "tenants": [
     {
       "team": "search",
-      "virtual_key": "prism-sk-search-1a2b3c",
+      "virtual_key": "",
       "monthly_budget_usd": 50,
       "rate_limit": { "requests_per_minute": 60, "tokens_per_minute": 100000 },
       "model_allowlist": ["fast"],
@@ -11,7 +11,7 @@
     },
     {
       "team": "research",
-      "virtual_key": "prism-sk-research-4d5e6f",
+      "virtual_key": "",
       "monthly_budget_usd": 500,
       "rate_limit": { "requests_per_minute": 300, "tokens_per_minute": 1000000 },
       "model_allowlist": ["fast", "smart", "auto", "cloud", "cloud-smart"],
@@ -19,7 +19,7 @@
     },
     {
       "team": "free-tier",
-      "virtual_key": "prism-sk-free-7g8h9i",
+      "virtual_key": "",
       "monthly_budget_usd": 5,
       "rate_limit": { "requests_per_minute": 10, "tokens_per_minute": 20000 },
       "model_allowlist": ["fast"],
@@ -27,7 +27,7 @@
     },
     {
       "team": "budget-demo",
-      "virtual_key": "prism-sk-budget-demo-0j1k2l",
+      "virtual_key": "",
       "monthly_budget_usd": 0.00001,
       "rate_limit": { "requests_per_minute": 60, "tokens_per_minute": 20000 },
       "model_allowlist": ["fast"],
