@@ -87,7 +87,12 @@ flowchart TB
 - Streaming is pass-through SSE. The cost header is only final when the stream ends.
 - The Spring AI stream bridge keeps its own deadline for each line. Reactor's `timeout` does not fire while the HTTP body read blocks, so a provider that goes quiet is reported as a 504 after the deadline instead of holding the reader forever. Disposal runs on a virtual thread, so closing a stuck stream does not block the request thread.
 - Sign-in is a JWT (HS256, 8 h by default). Every admin route needs a token with
-  role `ADMIN`; a USER gets 403. The static `x-admin-token` remains for scripts.
+  role `ADMIN`; a USER gets 403. The gateway holds no default admin token or JWT
+  secret: `PRISM_ADMIN_TOKEN` turns on the `x-admin-token` path for scripts, and
+  `PRISM_JWT_SECRET` signs tokens (an unset secret becomes a random per-run
+  value, so a restart ends every session).
+- Five failed sign-ins for one username and client address in a minute return
+  429 `rate_limit_exceeded`, in memory.
 - The chat client sends the user's JWT to the data plane. The gateway maps the
   user to a virtual key on the server, so no key is stored in the browser.
 - The console is read-only.

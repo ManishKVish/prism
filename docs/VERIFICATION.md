@@ -8,7 +8,7 @@ Run date: 2026-12-11 (local).
 
 ## Unit tests
 
-`mvn test` — 38 tests, 0 failures.
+`mvn test` — 65 tests, 0 failures.
 
 | Test | Cases |
 | --- | --- |
@@ -20,6 +20,11 @@ Run date: 2026-12-11 (local).
 | `RoutingEvalTest` | 20/20 labelled cases, length baseline 8/20 |
 | `SemanticCacheScoringTest` | pair A hit, salted repeat miss, 2FA near-miss, unrelated prompt, exact repeat |
 | `AliasRouterTest` | alias chain, auto -> smart, auto -> fast, unknown model |
+| `JwtServiceTest` | issue/verify, admin claim, changed payload, other secret, garbage input, short secret refused, random secret when unset |
+| `PasswordHasherTest` | salt, correct and wrong password, malformed stored value |
+| `AdminSecurityInterceptorTest` | admin token, USER 403, broken 401, no credential 401, service token on and off, preflight |
+| `ApiKeyResolverTest` | plain key, user JWT to key, invalid JWT, user without key, empty bearer |
+| `LoginRateLimiterTest` | five failures then blocked, reset, one caller does not block another |
 
 ## Smoke test
 
@@ -112,6 +117,27 @@ contract maps an exhausted chain to 502.
 - The gateway's own log records 16003 ms for two 8 s attempts, but the client
 wall clock was 20172 ms. The extra ~4 s is outside the logged request and I did
 not trace it. The 16 s figure comes from the log, not from the stopwatch.
+
+## Security checks (run on 2026-12-11 against the gateway on 8090)
+
+The gateway ran with no `PRISM_ADMIN_TOKEN` and no `PRISM_JWT_SECRET`, so it
+logged the random-secret warning and used a per-run key. Ten HTTP checks passed:
+
+| Check | Observed |
+| --- | --- |
+| `GET /health` | 200 `{"status":"ok","service":"prism-gateway","uptime_seconds":127}` |
+| `GET /no-such-route` | 404 `not_found_error` "No such route" |
+| CORS from `http://evil.example:4300` | 403, no `Access-Control-Allow-Origin` |
+| CORS from `http://localhost:4300` | allowed origin echoed |
+| `POST /auth/login` as admin | 200 with a token |
+| `GET /admin/keys` with that token | 200 |
+| `GET /admin/keys` with `x-admin-token: prism-admin-dev` | 401 "the service token is not configured" |
+| Five wrong sign-ins for one user | 401 each |
+| The sixth wrong sign-in | 429, `Retry-After: 60`, `rate_limit_exceeded` |
+| Sign-in for another username | 200, so one blocked user does not block the rest |
+
+The failure drill also passed after the script switched from `x-admin-token` to
+`POST /auth/login` (same 18 checks).
 
 ## Ops console
 

@@ -56,8 +56,12 @@ seeded accounts are in `data/seed_users.json`:
 | `viewer` | USER | `Viewer123!` |
 
 Only ADMIN sees the dashboard; a USER gets the no-access page. Change these
-passwords before any real deployment. `x-admin-token` still works as a service
-token for the scripts and drills.
+passwords before any real deployment. Five failed sign-ins for one username
+and client address in a minute return 429 until the window clears.
+
+The repository holds no working admin token or JWT secret. The scripts sign in
+through `POST /auth/login` like the console does. `x-admin-token` works only
+when you set `PRISM_ADMIN_TOKEN` yourself.
 
 The gateway reads `../data` relative to `backend/`. If you move the folders,
 set `PRISM_DATA_DIR`.
@@ -77,7 +81,7 @@ set `PRISM_DATA_DIR`.
 | Angular ops console: usage, request log, cache rate, provider health | done |
 | JWT sign-in, ADMIN/USER roles, admin-only dashboard | done |
 | Second Angular app `chat-client` on port 4400 | done |
-| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done (needs `OPENROUTER_API_KEY`) |
+| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | built; checked against a local server only, not a live key |
 | Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |
 | Spring AI stream bridge with a per-line deadline | done: a silent provider fails with 504 instead of hanging |
 
@@ -87,7 +91,7 @@ Requirements: JDK 27 and Maven 3.9+. Check with `java -version`.
 
 ```bash
 cd backend
-mvn test          # 38 tests
+mvn test          # unit tests
 mvn spring-boot:run
 ```
 
@@ -102,9 +106,10 @@ Environment variables:
 | --- | --- | --- |
 | `SERVER_PORT` | `8080` | HTTP port |
 | `PRISM_DATA_DIR` | `../data` | price table, seed keys, provider config |
-| `PRISM_ADMIN_TOKEN` | `prism-admin-dev` | service token for scripts; not used by the console |
-| `PRISM_JWT_SECRET` | dev value in `application.yml` | signs the JWTs; at least 32 characters |
+| `PRISM_ADMIN_TOKEN` | unset | turns on the `x-admin-token` service path for scripts; off when unset |
+| `PRISM_JWT_SECRET` | unset | signs the JWTs; at least 32 characters. When unset, a random secret is made at boot and tokens end at restart |
 | `PRISM_JWT_TTL_MINUTES` | `480` | lifetime of an issued token |
+| `PRISM_CORS_ALLOWED_ORIGINS` | the two dev servers on 4300 and 4400 | comma-separated browser origins the gateway accepts |
 | `PRISM_UPSTREAM_TIMEOUT_MS` | `8000` | per upstream call timeout |
 | `OPENROUTER_API_KEY` | unset | key for the `openrouter` provider; without it that provider is skipped |
 
@@ -127,8 +132,9 @@ To reproduce the failover, timeout and health-skip checks in one run:
 python scripts/drill.py --url http://localhost:8090 --key prism-sk-research-4d5e6f
 ```
 
-The script restores both mocks when it ends, even after a failure. Use a key
-with cache off, or a repeated prompt hides the routing under test.
+The script signs in as `admin` (change that with `--username` and `--password`).
+It restores both mocks when it ends, even after a failure. Use a key with cache
+off, or a repeated prompt hides the routing under test.
 
 Demo scenarios:
 
@@ -146,6 +152,11 @@ Demo scenarios:
 All demo traffic goes to the two mock providers. One extra provider, `openrouter`,
 is a real upstream. It is built with Spring AI's OpenAI client pointed at
 `https://openrouter.ai/api/v1`.
+
+This path has not been run against openrouter.ai with a live key. The adapter is
+checked against a local server that speaks the same format, and an end-to-end
+run through the gateway used mock alpha as the upstream; see
+`docs/VERIFICATION.md`.
 
 The key comes from the environment only, never from the config file:
 
@@ -221,8 +232,9 @@ Settings live in `frontend/src/app/config.ts`:
 
 The Angular CLI needs Node 24.15 or newer. If your shell exports `PORT`, the
 Angular dev server follows it instead of the port in `angular.json`, so run
-`unset PORT` first. The gateway accepts CORS requests from any loopback port;
-tighten `WebConfig` before any real deployment.
+`unset PORT` first. The gateway accepts CORS requests only from the two dev
+servers on ports 4300 and 4400. Add other origins with
+`PRISM_CORS_ALLOWED_ORIGINS`.
 
 The console is read-only. It cannot create keys, change budgets or call the
   data plane, so a stolen admin token cannot be used to spend money.
@@ -252,10 +264,15 @@ the same headers the console logs.
 
 ## API
 
+Health:
+
+- `GET /health` — `{status, service, uptime_seconds}`. No token, no private data.
+
 Auth plane:
 
 - `POST /auth/login` — `{username, password}` returns `{token, expires_at, user}`;
-  `user.models` is the allowlist of that user's key.
+  `user.models` is the allowlist of that user's key. Five failures per username
+  and address in a minute return 429 `rate_limit_exceeded`.
 - `GET /auth/me` — the same `user` view for a valid Bearer token.
 
 Data plane (OpenAI-compatible):
