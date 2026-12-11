@@ -73,7 +73,7 @@ Requirements: JDK 27 and Maven 3.9+. Check with `java -version`.
 
 ```bash
 cd backend
-mvn test          # 35 tests
+mvn test          # 38 tests
 mvn spring-boot:run
 ```
 

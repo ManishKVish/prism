@@ -32,19 +32,31 @@ final class SpringAiLineSource implements LineSource {
     private final LinkedBlockingQueue<Object> queue = new LinkedBlockingQueue<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final long lineTimeoutMs;
-    private volatile Disposable subscription;
+    /** Guards {@link #subscription} against a bind that races a close. */
+    private final Object subscriptionLock = new Object();
+    private Disposable subscription;
     private String pending;
 
     SpringAiLineSource(Duration lineTimeout) {
         this.lineTimeoutMs = Math.max(1, lineTimeout.toMillis());
     }
 
-    void bind(Disposable subscription) {
-        if (closed.get()) {
-            disposeInBackground(subscription);
-            return;
+    /**
+     * Hands the subscription over. It must be disposed at once when a close
+     * already happened, and close() must see it when the bind wins the race.
+     * Both directions are decided under one lock, so no subscription is lost.
+     */
+    void bind(Disposable newSubscription) {
+        boolean belongsToClosedStream;
+        synchronized (subscriptionLock) {
+            belongsToClosedStream = closed.get();
+            if (!belongsToClosedStream) {
+                subscription = newSubscription;
+            }
         }
-        this.subscription = subscription;
+        if (belongsToClosedStream) {
+            disposeInBackground(newSubscription);
+        }
     }
 
     void offer(String line) {
@@ -128,8 +140,16 @@ final class SpringAiLineSource implements LineSource {
     public void close() {
         boolean first = closed.compareAndSet(false, true);
         queue.clear();
-        if (first && subscription != null) {
-            disposeInBackground(subscription);
+        if (!first) {
+            return;
+        }
+        Disposable toDispose;
+        synchronized (subscriptionLock) {
+            toDispose = subscription;
+            subscription = null;
+        }
+        if (toDispose != null) {
+            disposeInBackground(toDispose);
         }
     }
 

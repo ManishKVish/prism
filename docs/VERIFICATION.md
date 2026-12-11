@@ -8,13 +8,14 @@ Run date: 2026-12-11 (local).
 
 ## Unit tests
 
-`mvn test` — 35 tests, 0 failures.
+`mvn test` — 38 tests, 0 failures.
 
 | Test | Cases |
 | --- | --- |
 | `CostCalculatorTest` | cost math, header form, unknown price, input-only floor |
 | `ProviderHealthTest` | window, threshold, recovery, p95 latency skip, nearest-rank p95 |
 | `SpringAiOpenRouterAdapterTest` | completion, stream, 429, mid-stream error, stall |
+| `SpringAiLineSourceTest` | close disposes, bind after close disposes, single dispose and dropped lines |
 | `RateLimiterTest` | 20 threads x 5 attempts with a limit of 10 -> exactly 10 admitted; token window |
 | `RoutingEvalTest` | 20/20 labelled cases, length baseline 8/20 |
 | `SemanticCacheScoringTest` | pair A hit, salted repeat miss, 2FA near-miss, unrelated prompt, exact repeat |
