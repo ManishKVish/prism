@@ -8,6 +8,8 @@ __pycache__/
 backend/target/
 backend/prism-db*
 .env
+.env.local
+*.key
 node_modules/
 dist/
 .angular/
