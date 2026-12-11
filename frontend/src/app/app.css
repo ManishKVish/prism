@@ -45,6 +45,16 @@ h2 .muted {
   flex-wrap: wrap;
 }
 
+.link {
+  color: #22d3ee;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
 .toggle {
   display: flex;
   align-items: center;

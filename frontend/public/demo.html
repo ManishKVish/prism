@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Prism demo client</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #111823;
+      --line: #1f2a37;
+      --text: #e6edf3;
+      --muted: #8b98a5;
+      --accent: #22d3ee;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    a { color: var(--accent); }
+
+    .page { max-width: 1080px; margin: 0 auto; padding: 28px 20px 56px; }
+
+    header { margin-bottom: 22px; }
+
+    h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
+
+    .muted { color: var(--muted); font-size: 13px; }
+    .small { font-size: 11px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 380px) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      padding: 18px 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+
+    label:first-child { margin-top: 0; }
+
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #2b3a4a;
+      border-radius: 8px;
+      background: #0d141c;
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    textarea { resize: vertical; min-height: 96px; }
+
+    select:focus,
+    textarea:focus { outline: 1px solid #3b6472; border-color: #3b6472; }
+
+    .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+    button {
+      padding: 7px 14px;
+      border: 1px solid #2b3a4a;
+      border-radius: 8px;
+      background: #17222e;
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { border-color: #3b4d61; background: #1d2a38; }
+
+    button:disabled { opacity: 0.6; cursor: default; }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+    }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; min-height: 20px; margin-bottom: 12px; }
+
+    .chip {
+      display: inline-block;
+      padding: 1px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .chip.ok { color: #86efac; border-color: #14532d; background: #0f2417; }
+    .chip.warn { color: #fcd34d; border-color: #78350f; background: #241a08; }
+    .chip.bad { color: #fca5a5; border-color: #7f1d1d; background: #2a1215; }
+
+    .answer {
+      margin: 0;
+      min-height: 180px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #0d141c;
+      font-family: inherit;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .answer.muted { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>Prism demo client</h1>
+      <p class="muted">
+        A small app that calls Prism the way a real customer does. Pick a team key, ask a
+        question, then watch the request in the <a href="./">ops console</a>.
+      </p>
+    </header>
+
+    <main class="grid">
+      <section class="panel">
+        <label for="key">Team key</label>
+        <select id="key"></select>
+        <p class="muted small" id="keyNote"></p>
+
+        <label for="model">Model</label>
+        <select id="model"></select>
+
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt">Explain why a load balancer matters for an AI gateway.</textarea>
+
+        <div class="row">
+          <button id="send" type="button">Send</button>
+          <button id="again" type="button">Send again (cache test)</button>
+        </div>
+
+        <p class="muted small">
+          POST <span class="mono" id="endpoint"></span><br>
+          Authorization: Bearer <span class="mono" id="keyPreview"></span>
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Answer <span class="muted" id="state"></span></h2>
+        <div class="chips" id="chips"></div>
+        <pre class="answer muted" id="answer">No request yet.</pre>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // Default gateway. Override with ?gateway=http://localhost:8090
+    const GATEWAY = new URLSearchParams(location.search).get('gateway') || 'http://localhost:8090';
+    const ENDPOINT = GATEWAY.replace(/\/$/, '') + '/v1/chat/completions';
+
+    // Same values as data/seed_keys.json. The chat call uses the virtual key only,
+    // so this page never needs the admin token.
+    const TEAMS = [
+      {
+        team: 'search',
+        key: 'prism-sk-search-1a2b3c',
+        models: ['fast'],
+        note: 'Cache on (0.92). 60 requests/min. Budget $50.',
+      },
+      {
+        team: 'research',
+        key: 'prism-sk-research-4d5e6f',
+        models: ['fast', 'smart', 'auto', 'cloud', 'cloud-smart'],
+        note: 'Cache off. 300 requests/min. Budget $500. The only key allowed to use the cloud aliases.',
+      },
+      {
+        team: 'free-tier',
+        key: 'prism-sk-free-7g8h9i',
+        models: ['fast'],
+        note: 'Cache on (0.85). Only 10 requests/min, so a burst shows rate_limit_exceeded. Budget $5.',
+      },
+      {
+        team: 'budget-demo',
+        key: 'prism-sk-budget-demo-0j1k2l',
+        models: ['fast'],
+        note: 'Cache off. Tiny budget: the first request passes, the next one is rejected with budget_exceeded.',
+      },
+    ];
+
+    const keySelect = document.getElementById('key');
+    const modelSelect = document.getElementById('model');
+    const keyNote = document.getElementById('keyNote');
+    const promptBox = document.getElementById('prompt');
+    const sendBtn = document.getElementById('send');
+    const againBtn = document.getElementById('again');
+    const chips = document.getElementById('chips');
+    const answer = document.getElementById('answer');
+    const state = document.getElementById('state');
+
+    document.getElementById('endpoint').textContent = ENDPOINT;
+
+    TEAMS.forEach((entry, index) => {
+      const option = document.createElement('option');
+      option.value = String(index);
+      option.textContent = entry.team;
+      keySelect.appendChild(option);
+    });
+
+    function selectedTeam() {
+      return TEAMS[Number(keySelect.value)] ?? TEAMS[0];
+    }
+
+    function syncKey() {
+      const team = selectedTeam();
+      keyNote.textContent = team.note;
+      document.getElementById('keyPreview').textContent = team.key;
+      modelSelect.replaceChildren();
+      team.models.forEach((model) => {
+        const option = document.createElement('option');
+        option.value = model;
+        option.textContent = model;
+        modelSelect.appendChild(option);
+      });
+    }
+
+    function setChips(items) {
+      chips.replaceChildren();
+      items.forEach((item) => {
+        if (!item || !item.text) return;
+        const chip = document.createElement('span');
+        chip.className = 'chip' + (item.tone ? ' ' + item.tone : '');
+        chip.textContent = item.text;
+        chips.appendChild(chip);
+      });
+    }
+
+    function money(value) {
+      if (!value) return '$0';
+      const number = Number(value);
+      return '$' + number.toFixed(Math.abs(number) < 0.01 ? 6 : 4);
+    }
+
+    async function send() {
+      const team = selectedTeam();
+      const prompt = promptBox.value.trim();
+      if (!prompt) {
+        promptBox.focus();
+        return;
+      }
+
+      sendBtn.disabled = true;
+      againBtn.disabled = true;
+      state.textContent = 'request in flight…';
+      const started = performance.now();
+
+      try {
+        const response = await fetch(ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + team.key,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: modelSelect.value,
+            messages: [{ role: 'user', content: prompt }],
+          }),
+        });
+
+        const wallMs = Math.round(performance.now() - started);
+        const raw = await response.text();
+        let body = null;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          body = null;
+        }
+
+        if (!response.ok) {
+          const message = body && body.error ? body.error.message : raw.slice(0, 200);
+          const code = body && body.error ? body.error.code : '';
+          setChips([
+            { text: 'HTTP ' + response.status, tone: 'bad' },
+            { text: code || 'error', tone: 'bad' },
+            { text: wallMs + ' ms', tone: '' },
+          ]);
+          answer.classList.add('muted');
+          answer.textContent = message || 'The gateway returned an error.';
+          return;
+        }
+
+        const choice = body && body.choices && body.choices[0];
+        const text = choice && choice.message ? choice.message.content : '';
+        const usage = (body && body.usage) || {};
+        const provider = response.headers.get('x-prism-provider') || '';
+        const cache = response.headers.get('x-prism-cache') || '';
+        const fallback = response.headers.get('x-prism-fallback');
+        const cost = response.headers.get('x-prism-cost-usd');
+
+        answer.classList.remove('muted');
+        answer.textContent = text || '(empty answer)';
+
+        setChips([
+          { text: 'provider ' + provider, tone: '' },
+          { text: 'cache ' + cache, tone: cache === 'hit' ? 'ok' : 'warn' },
+          { text: 'fallback ' + (fallback === 'true' ? 'yes' : 'no'), tone: fallback === 'true' ? 'warn' : '' },
+          { text: money(cost), tone: '' },
+          { text: (usage.total_tokens ?? 0) + ' tokens', tone: '' },
+          { text: wallMs + ' ms', tone: '' },
+        ]);
+      } catch (error) {
+        const wallMs = Math.round(performance.now() - started);
+        setChips([{ text: 'network error', tone: 'bad' }, { text: wallMs + ' ms', tone: '' }]);
+        answer.classList.add('muted');
+        answer.textContent = 'Cannot reach the gateway at ' + GATEWAY + '. Is it running?';
+      } finally {
+        state.textContent = '';
+        sendBtn.disabled = false;
+        againBtn.disabled = false;
+      }
+    }
+
+    keySelect.addEventListener('change', syncKey);
+    sendBtn.addEventListener('click', () => {
+      send();
+    });
+    againBtn.addEventListener('click', () => {
+      send();
+    });
+    promptBox.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        send();
+      }
+    });
+
+    syncKey();
+  </script>
+</body>
+</html>

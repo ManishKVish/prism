@@ -63,6 +63,7 @@ set `PRISM_DATA_DIR`.
 | Per-key semantic cache | done for non-streaming requests |
 | Metering, request log, usage API | done |
 | Angular ops console: usage, request log, cache rate, provider health | done |
+| Demo client (`/demo.html`): chat with a virtual key, shows the gateway headers | done |
 | Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done (needs `OPENROUTER_API_KEY`) |
 | Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |
 | Spring AI stream bridge with a per-line deadline | done: a silent provider fails with 504 instead of hanging |
@@ -204,7 +205,35 @@ Angular dev server follows it instead of the port in `angular.json`, so run
 tighten `WebConfig` before any real deployment.
 
 The console is read-only. It cannot create keys, change budgets or call the
-data plane, so a demo token cannot be used to spend money.
+  data plane, so a demo token cannot be used to spend money.
+
+## Demo client
+
+The console shows traffic that other things made. With no client app, that
+traffic comes from `curl` and the scripts. `frontend/public/demo.html` is a
+small client that fills the gap: it calls the data plane with a virtual key, the
+way a real team app does.
+
+```bash
+cd frontend && npm start
+# console:  http://127.0.0.1:4300
+# client:   http://127.0.0.1:4300/demo.html
+```
+
+Pick a team key, pick a model, send a prompt. The answer appears on the right
+with the gateway headers: provider, cache, fallback, cost, tokens and wall-clock
+latency. The console link in the header opens the same page.
+
+- The key list copies `data/seed_keys.json`. A key only offers the models in its
+  allowlist. There is no admin token in this page, so it can only spend as much
+  as the team budget allows.
+- Press **Send again** with the same prompt to see a cache hit. The search and
+  free-tier keys cache; research and budget-demo do not, on purpose.
+- `cloud` and `cloud-smart` need `OPENROUTER_API_KEY`. Without it those aliases
+  return 502 `upstream_error`.
+- The page is a static asset. It has no build step and no dependency on the
+  Angular code, so it also works from the production build in `dist/`.
+- Point it at another gateway with `?gateway=http://localhost:9090`.
 
 ## API
 
