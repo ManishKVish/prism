@@ -137,6 +137,7 @@ public class AdminController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("window_seconds", providerHealth.windowSeconds());
         body.put("error_rate_threshold", providerHealth.errorRateThreshold());
+        body.put("p95_latency_ms", providerHealth.p95LatencyMs());
         body.put("min_samples", ProviderHealth.MIN_SAMPLES);
         body.put("providers", providerHealth.snapshot());
         body.put("configured", config.providers().keySet());

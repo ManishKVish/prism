@@ -40,23 +40,32 @@ public class GatewayConfigLoader {
         Map<String, String> difficulty = loadDifficulty(config);
         GatewayConfig.Degradation degradation = loadDegradation(config);
 
-        log.info("Loaded {} prices, {} providers, {} aliases, degradation {}% over {}s from {}",
+        log.info("Loaded {} prices, {} providers, {} aliases, degradation {}% or p95 {}ms over {}s from {}",
                 prices.size(), providers.size(), aliases.size(),
-                degradation.errorRateThreshold() * 100, degradation.windowSeconds(), dataDir);
+                degradation.errorRateThreshold() * 100, degradation.p95LatencyMs(),
+                degradation.windowSeconds(), dataDir);
         return new GatewayConfig(prices, providers, aliases, difficulty, degradation);
     }
 
-    /** {\@code degradation}: the error-rate threshold and window that routing uses. */
+    /**
+     * {\@code degradation}: the error-rate threshold, the p95 latency limit and
+     * the window that routing uses.
+     */
     private GatewayConfig.Degradation loadDegradation(Map<String, Object> config) {
         Map<String, Object> degradation = JsonSupport.asMap(config.get("degradation"));
         double threshold = JsonSupport.num(degradation.get("error_rate_threshold"),
                 GatewayConfig.Degradation.DEFAULT.errorRateThreshold());
         int seconds = (int) JsonSupport.num(degradation.get("window_seconds"),
                 GatewayConfig.Degradation.DEFAULT.windowSeconds());
+        int p95 = (int) JsonSupport.num(degradation.get("p95_latency_ms"),
+                GatewayConfig.Degradation.DEFAULT.p95LatencyMs());
         if (threshold <= 0 || threshold > 1) {
             threshold = GatewayConfig.Degradation.DEFAULT.errorRateThreshold();
         }
-        return new GatewayConfig.Degradation(threshold, seconds > 0 ? seconds : 60);
+        if (p95 <= 0) {
+            p95 = GatewayConfig.Degradation.DEFAULT.p95LatencyMs();
+        }
+        return new GatewayConfig.Degradation(threshold, seconds > 0 ? seconds : 60, p95);
     }
 
     private Map<String, GatewayConfig.ModelPrice> loadPrices(Path file, ObjectMapper mapper) throws IOException {

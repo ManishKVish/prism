@@ -29,6 +29,7 @@ export class App implements OnInit, OnDestroy {
   protected readonly cache = signal<CacheStats | null>(null);
   protected readonly health = signal<ProviderStat[]>([]);
   protected readonly healthWindow = signal(60);
+  protected readonly p95Limit = signal(5000);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly lastUpdated = signal<Date | null>(null);
@@ -101,6 +102,7 @@ export class App implements OnInit, OnDestroy {
           this.logs.set((logs as LogsResponse).entries);
           this.cache.set(cache);
           this.healthWindow.set(health.window_seconds ?? 60);
+          this.p95Limit.set(health.p95_latency_ms ?? 5000);
           this.health.set(
             Object.values(health.providers).sort((a, b) => a.provider.localeCompare(b.provider)),
           );

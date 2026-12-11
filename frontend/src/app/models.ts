@@ -66,11 +66,13 @@ export interface ProviderStat {
   fallbacks: number;
   error_rate: number;
   avg_latency_ms: number;
+  p95_latency_ms: number;
   healthy: boolean;
 }
 
 export interface HealthResponse {
   window_seconds: number;
+  p95_latency_ms: number;
   providers: Record<string, ProviderStat>;
   configured: string[];
 }

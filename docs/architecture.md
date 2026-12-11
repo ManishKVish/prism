@@ -69,7 +69,7 @@ flowchart TB
    The `cloud` and `cloud-smart` aliases resolve to the real OpenRouter provider,
    which is only registered when `OPENROUTER_API_KEY` is set.
 4. `G4` looks up the nearest cached embedding for this key only. Hit means no upstream call.
-5. `G5` skips providers whose error rate in the health window reaches `degradation.error_rate_threshold` (at least 5 samples, 60 s window), then streams from the first provider it kept. On timeout, 429 or 5xx it retries with backoff, then fails over.
+5. `G5` skips providers that are degraded in the health window (at least 5 samples, 60 s window): either the error rate reaches `degradation.error_rate_threshold` or the p95 latency of successful calls reaches `degradation.p95_latency_ms`. It then streams from the first provider it kept. On timeout, 429 or 5xx it retries with backoff, then fails over.
 6. `G6` writes usage, cost and the request log, and sets `x-prism-provider`, `x-prism-cache`, `x-prism-fallback`, `x-prism-cost-usd`.
 
 ## Versions (checked December 2026)

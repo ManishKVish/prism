@@ -144,7 +144,10 @@
   </section>
 
   <section class="panel">
-    <h2>Provider health <span class="muted">last {{ healthWindow() }}s</span></h2>
+    <h2>
+      Provider health
+      <span class="muted">last {{ healthWindow() }}s · p95 limit {{ p95Limit() }} ms</span>
+    </h2>
     @if (health().length === 0) {
       <p class="muted empty">No provider traffic in the last {{ healthWindow() }}s.</p>
     } @else {
@@ -157,6 +160,7 @@
             <th class="num">Failed</th>
             <th class="num">Error rate</th>
             <th class="num">Avg latency</th>
+            <th class="num">p95 latency</th>
             <th class="num">Fallbacks served</th>
           </tr>
         </thead>
@@ -173,6 +177,7 @@
               <td class="num">{{ provider.failed }}</td>
               <td class="num">{{ percent(provider.error_rate) }}</td>
               <td class="num">{{ provider.avg_latency_ms }} ms</td>
+              <td class="num">{{ provider.p95_latency_ms }} ms</td>
               <td class="num">{{ provider.fallbacks }}</td>
             </tr>
           }

@@ -25,10 +25,20 @@ public record GatewayConfig(
     /**
      * When a provider counts as degraded. Traffic is only skipped once the
      * provider has enough samples in the window, so one failure cannot remove a
-     * provider from rotation.
+     * provider from rotation. A provider is also skipped when its successful
+     * calls are slow: the 95th percentile of their latency reaches
+     * {@code p95LatencyMs}. That catches a provider which answers but takes too
+     * long, so nothing fails and the error rate stays at zero.
      */
-    public record Degradation(double errorRateThreshold, int windowSeconds) {
-        public static final Degradation DEFAULT = new Degradation(0.5, 60);
+    public record Degradation(double errorRateThreshold, int windowSeconds, int p95LatencyMs) {
+        public static final int DEFAULT_P95_LATENCY_MS = 5000;
+        public static final Degradation DEFAULT =
+                new Degradation(0.5, 60, DEFAULT_P95_LATENCY_MS);
+
+        /** Convenience constructor that keeps the default latency limit. */
+        public Degradation(double errorRateThreshold, int windowSeconds) {
+            this(errorRateThreshold, windowSeconds, DEFAULT_P95_LATENCY_MS);
+        }
     }
 
     public record ModelPrice(BigDecimal inputPer1m, BigDecimal outputPer1m) {

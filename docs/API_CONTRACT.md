@@ -164,3 +164,4 @@ Expected behavior:
 
 - Report per-provider status derived from recent traffic: error rate, latency, and whether the gateway currently considers it healthy.
 - Count only traffic inside a sliding window. This implementation uses `degradation.window_seconds` from the gateway config (60 by default) and returns it as `window_seconds`, so the window is visible to clients.
+- A provider counts as degraded when its error rate reaches `error_rate_threshold`, or when the p95 of its successful calls reaches `degradation.p95_latency_ms` (returned as `p95_latency_ms`). Both rules need at least `min_samples` attempts.

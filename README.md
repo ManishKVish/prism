@@ -208,10 +208,10 @@ Admin plane (header `x-admin-token`):
 - `GET /admin/usage?key=&from=&to=` — spend and token totals per key per month.
 - `GET /admin/logs?key=&limit=` — newest request log entries.
 - `GET /admin/cache/stats` — 24-hour hit rate.
-- `GET /admin/providers/health` — success/failure/fallback counts and average
-  latency per provider over a sliding window; the body names it in
-  `window_seconds`. Counts leave the window, so an old failure burst does not
-  keep a provider degraded.
+- `GET /admin/providers/health` — success/failure/fallback counts, average and
+  p95 latency per provider over a sliding window; the body names the window in
+  `window_seconds` and the latency limit in `p95_latency_ms`. Counts leave the
+  window, so an old failure burst does not keep a provider degraded.
 - `GET /admin/keys` — seeded tenants and their guardrails.
 - `GET /admin/routing/eval` — accuracy per routing case plus a length baseline.
 - `POST /admin/providers/{name}/inject` — forwards failure injection to a mock.
@@ -247,13 +247,23 @@ with exponential backoff (200 ms, 400 ms). A timeout is not retried on the same
 provider; the chain moves on. Failover is recorded in the log and the
 `x-prism-fallback` header.
 
-**Health-aware routing.** Before a call, the gateway drops providers whose error
-rate in the health window has reached `degradation.error_rate_threshold` (0.5)
-after at least 5 attempts, so a known bad provider is skipped instead of tried.
+**Health-aware routing.** Before a call, the gateway drops a provider when
+either rule fires after at least 5 attempts:
+
+- the error rate in the health window reaches `degradation.error_rate_threshold`
+  (0.5);
+- the 95th percentile of the latency of its successful calls reaches
+  `degradation.p95_latency_ms` (5000). This catches a provider that answers but
+  is too slow, where nothing fails and the error rate stays at zero.
+
 If every provider in the chain is degraded, the chain is tried as-is: a request
 is never refused just because health looks bad. Skipping stops new samples, so a
-provider comes back when its old failures leave the window (60 s by
+provider comes back when its old samples leave the window (60 s by
 `degradation.window_seconds`). All of this is in memory per instance.
+
+The p95 covers the whole upstream call, so a stream counts its full duration.
+Latency is taken from successful calls only, and the window is not trimmed by
+latency, so one slow minute can skip a provider for the next minute.
 
 **Streaming.** The upstream body is read line by line and each `data:` frame is
 written and flushed immediately. Failover happens only before the first byte
