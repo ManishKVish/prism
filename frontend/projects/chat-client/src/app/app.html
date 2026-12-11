@@ -1,0 +1,89 @@
+@if (session(); as current) {
+  <div class="page">
+    <header class="top">
+      <div>
+        <h1>Prism chat</h1>
+        <p class="muted">
+          {{ current.user.display_name }} · {{ current.user.role }} · gateway {{ baseUrl }}
+        </p>
+      </div>
+      <button type="button" (click)="signOut()">Sign out</button>
+    </header>
+
+    <section class="panel">
+      <label class="field">
+        <span>Model</span>
+        <select [ngModel]="model()" (ngModelChange)="model.set($event)">
+          @for (name of models(); track name) {
+            <option [value]="name">{{ name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Prompt</span>
+        <textarea
+          rows="4"
+          placeholder="Ask something…"
+          [ngModel]="prompt()"
+          (ngModelChange)="prompt.set($event)"
+        ></textarea>
+      </label>
+
+      <div class="actions">
+        <button type="button" (click)="send()" [disabled]="busy() || !prompt().trim()">
+          {{ busy() ? 'Sending…' : 'Send' }}
+        </button>
+        <span class="muted small">Your virtual key stays on the gateway.</span>
+      </div>
+    </section>
+
+    @if (askError(); as message) {
+      <p class="banner">{{ message }}</p>
+    }
+
+    <section class="panel answer">
+      <h2>Answer</h2>
+      @if (answer(); as text) {
+        <p class="body">{{ text }}</p>
+        <div class="chips">
+          @for (item of meta(); track item.label) {
+            <span class="chip"><span class="muted">{{ item.label }}</span> {{ item.value }}</span>
+          }
+        </div>
+      } @else {
+        <p class="muted">No answer yet.</p>
+      }
+    </section>
+  </div>
+} @else {
+  <div class="wrap">
+    <form class="card" (ngSubmit)="signIn()">
+      <h1>Sign in</h1>
+      <p class="muted">Use your Prism account to chat through the gateway.</p>
+
+      <label>
+        Username
+        <input name="username" autocomplete="username" [(ngModel)]="username" required />
+      </label>
+      <label>
+        Password
+        <input
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+          required
+        />
+      </label>
+
+      @if (authError(); as message) {
+        <p class="banner">{{ message }}</p>
+      }
+
+      <button type="submit" [disabled]="signingIn()">
+        {{ signingIn() ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+  </div>
+}

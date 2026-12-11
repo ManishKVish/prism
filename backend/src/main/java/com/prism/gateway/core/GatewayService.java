@@ -14,6 +14,7 @@ import com.prism.gateway.provider.ProviderRegistry;
 import com.prism.gateway.provider.UpstreamCall;
 import com.prism.gateway.provider.UpstreamException;
 import com.prism.gateway.provider.LineSource;
+import com.prism.gateway.security.ApiKeyResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -67,12 +68,13 @@ public class GatewayService {
     private final ProviderRegistry providers;
     private final ProviderHealth health;
     private final PrismSettings settings;
+    private final ApiKeyResolver apiKeys;
     private final ObjectMapper mapper;
 
     public GatewayService(VirtualKeyRepository keys, RequestLogRepository requestLog, GatewayConfig config,
                           AliasRouter router, RateLimiter rateLimiter, CostCalculator costs, BudgetService budget,
                           SemanticCacheService cache, ProviderRegistry providers, ProviderHealth health,
-                          PrismSettings settings, ObjectMapper mapper) {
+                          PrismSettings settings, ApiKeyResolver apiKeys, ObjectMapper mapper) {
         this.keys = keys;
         this.requestLog = requestLog;
         this.config = config;
@@ -84,6 +86,7 @@ public class GatewayService {
         this.providers = providers;
         this.health = health;
         this.settings = settings;
+        this.apiKeys = apiKeys;
         this.mapper = mapper;
     }
 
@@ -106,9 +109,10 @@ public class GatewayService {
         String requestId = "req_" + UUID.randomUUID().toString().replace("-", "").substring(0, 24);
         String model = request.model();
 
-        String rawKey = bearer(authHeader);
+        // A virtual key or a signed-in user's JWT. The JWT maps to the user's key.
+        String rawKey = apiKeys.resolve(bearer(authHeader));
         if (rawKey == null) {
-            return rejected(401, "Missing virtual key. Send Authorization: Bearer <virtual-key>",
+            return rejected(401, "Missing or invalid credentials. Send Authorization: Bearer <virtual-key>",
                     "authentication_error", null, model, requestId);
         }
         Optional<VirtualKeyEntity> found = keys.findByVirtualKeyAndStatus(rawKey, "active");

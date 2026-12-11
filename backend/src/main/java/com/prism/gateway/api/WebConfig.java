@@ -8,9 +8,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
-    private final AdminAuthInterceptor adminAuth;
+    private final AdminSecurityInterceptor adminAuth;
 
-    public WebConfig(AdminAuthInterceptor adminAuth) {
+    public WebConfig(AdminSecurityInterceptor adminAuth) {
         this.adminAuth = adminAuth;
     }
 

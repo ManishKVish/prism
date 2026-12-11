@@ -24,8 +24,11 @@ spring:
 prism:
   # Seed data comes from the provided capstone pack.
   data-dir: ${PRISM_DATA_DIR:../data}
-  # Demo-only admin token. Replace in production.
+  # Service token for scripts and drills. The console uses JWTs instead.
   admin-token: ${PRISM_ADMIN_TOKEN:prism-admin-dev}
+  # Signs the JWTs. Must be at least 32 characters. Change it in production.
+  jwt-secret: ${PRISM_JWT_SECRET:prism-dev-jwt-secret-change-me-0123456789abcdef}
+  jwt-ttl-minutes: ${PRISM_JWT_TTL_MINUTES:480}
   upstream-timeout-ms: ${PRISM_UPSTREAM_TIMEOUT_MS:8000}
   connect-timeout-ms: 2000
   retry:

@@ -1,0 +1,26 @@
+{
+  "_comment": "Development accounts. Passwords are plain here and hashed with PBKDF2 at seed time. Change them before any real deployment. role is ADMIN or USER; only ADMIN can open the ops console. virtual_key is the tenant the chat client spends through, so the browser never sees a key.",
+  "users": [
+    {
+      "username": "admin",
+      "display_name": "Ops admin",
+      "password": "Admin123!",
+      "role": "ADMIN",
+      "virtual_key": "prism-sk-research-4d5e6f"
+    },
+    {
+      "username": "analyst",
+      "display_name": "Research analyst",
+      "password": "Analyst123!",
+      "role": "USER",
+      "virtual_key": "prism-sk-research-4d5e6f"
+    },
+    {
+      "username": "viewer",
+      "display_name": "Free-tier user",
+      "password": "Viewer123!",
+      "role": "USER",
+      "virtual_key": "prism-sk-free-7g8h9i"
+    }
+  ]
+}

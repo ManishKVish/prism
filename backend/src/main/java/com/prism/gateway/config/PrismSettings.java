@@ -11,6 +11,8 @@ public class PrismSettings {
 
     private final Path dataDir;
     private final String adminToken;
+    private final String jwtSecret;
+    private final long jwtTtlMinutes;
     private final long upstreamTimeoutMs;
     private final long connectTimeoutMs;
     private final int retryMaxAttempts;
@@ -21,6 +23,8 @@ public class PrismSettings {
     public PrismSettings(
             @Value("${prism.data-dir}") String dataDir,
             @Value("${prism.admin-token}") String adminToken,
+            @Value("${prism.jwt-secret}") String jwtSecret,
+            @Value("${prism.jwt-ttl-minutes}") long jwtTtlMinutes,
             @Value("${prism.upstream-timeout-ms}") long upstreamTimeoutMs,
             @Value("${prism.connect-timeout-ms}") long connectTimeoutMs,
             @Value("${prism.retry.max-attempts}") int retryMaxAttempts,
@@ -29,6 +33,8 @@ public class PrismSettings {
             @Value("${prism.cache.max-entries-per-key}") int cacheMaxEntriesPerKey) {
         this.dataDir = Path.of(dataDir).toAbsolutePath().normalize();
         this.adminToken = adminToken;
+        this.jwtSecret = jwtSecret;
+        this.jwtTtlMinutes = jwtTtlMinutes;
         this.upstreamTimeoutMs = upstreamTimeoutMs;
         this.connectTimeoutMs = connectTimeoutMs;
         this.retryMaxAttempts = retryMaxAttempts;
@@ -43,6 +49,14 @@ public class PrismSettings {
 
     public String adminToken() {
         return adminToken;
+    }
+
+    public String jwtSecret() {
+        return jwtSecret;
+    }
+
+    public long jwtTtlMinutes() {
+        return jwtTtlMinutes;
     }
 
     public long upstreamTimeoutMs() {

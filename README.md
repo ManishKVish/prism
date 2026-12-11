@@ -12,7 +12,7 @@ budgets, cost metering and a semantic response cache.
 
 ## Quick start (local)
 
-You need JDK 27, Maven 3.9+ and Node 24.15+. Run these in four terminals from
+You need JDK 27, Maven 3.9+ and Node 24.15+. Run these in five terminals from
 the repository root.
 
 ```bash
@@ -25,15 +25,18 @@ cd backend
 mvn -q package -DskipTests
 SERVER_PORT=8090 java -jar target/prism-gateway-0.1.0.jar
 
-# 3. Console at http://127.0.0.1:4300
+# 3. Console at http://127.0.0.1:4300 (sign in as admin)
 cd frontend
 npm install
 unset PORT
 npm start
+
+# 4. Chat client at http://127.0.0.1:4400 (sign in as analyst or viewer)
+npx ng serve chat-client
 ```
 
 ```bash
-# 4. First request
+# 5. First request
 curl -s http://localhost:8090/v1/chat/completions \
   -H "Authorization: Bearer prism-sk-search-1a2b3c" \
   -H "Content-Type: application/json" \
@@ -43,9 +46,18 @@ curl -s http://localhost:8090/v1/chat/completions \
 The first start creates `backend/prism-db.mv.db` and loads the sample keys from
 `data/seed_keys.json`. Delete that file to start from a clean store.
 
-The console needs the admin token. Its default, `prism-admin-dev`, matches
-`PRISM_ADMIN_TOKEN`; change both together. Admin calls use the header
-`x-admin-token`.
+Both Angular apps sign in with a username and password and receive a JWT. The
+seeded accounts are in `data/seed_users.json`:
+
+| Username | Role | Password (development) |
+| --- | --- | --- |
+| `admin` | ADMIN | `Admin123!` |
+| `analyst` | USER | `Analyst123!` |
+| `viewer` | USER | `Viewer123!` |
+
+Only ADMIN sees the dashboard; a USER gets the no-access page. Change these
+passwords before any real deployment. `x-admin-token` still works as a service
+token for the scripts and drills.
 
 The gateway reads `../data` relative to `backend/`. If you move the folders,
 set `PRISM_DATA_DIR`.
@@ -63,7 +75,8 @@ set `PRISM_DATA_DIR`.
 | Per-key semantic cache | done for non-streaming requests |
 | Metering, request log, usage API | done |
 | Angular ops console: usage, request log, cache rate, provider health | done |
-| Demo client (`/demo.html`): chat with a virtual key, shows the gateway headers | done |
+| JWT sign-in, ADMIN/USER roles, admin-only dashboard | done |
+| Second Angular app `chat-client` on port 4400 | done |
 | Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done (needs `OPENROUTER_API_KEY`) |
 | Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |
 | Spring AI stream bridge with a per-line deadline | done: a silent provider fails with 504 instead of hanging |
@@ -89,7 +102,9 @@ Environment variables:
 | --- | --- | --- |
 | `SERVER_PORT` | `8080` | HTTP port |
 | `PRISM_DATA_DIR` | `../data` | price table, seed keys, provider config |
-| `PRISM_ADMIN_TOKEN` | `prism-admin-dev` | value for the `x-admin-token` header |
+| `PRISM_ADMIN_TOKEN` | `prism-admin-dev` | service token for scripts; not used by the console |
+| `PRISM_JWT_SECRET` | dev value in `application.yml` | signs the JWTs; at least 32 characters |
+| `PRISM_JWT_TTL_MINUTES` | `480` | lifetime of an issued token |
 | `PRISM_UPSTREAM_TIMEOUT_MS` | `8000` | per upstream call timeout |
 | `OPENROUTER_API_KEY` | unset | key for the `openrouter` provider; without it that provider is skipped |
 
@@ -194,10 +209,15 @@ auto-refresh box turns that off. Provider health counts only traffic inside the
 window from `degradation.window_seconds` in the config (60 s by default), and the
 console shows that window length.
 
+The console signs in through `POST /auth/login` and stores the JWT in
+`localStorage`. Only a token with the role `ADMIN` reaches `/dashboard`; a USER
+is sent to `/no-access`, which links to the chat client. Every admin request
+carries `Authorization: Bearer <jwt>`, and the gateway checks the role again on
+its side, so a hidden page is not the only defence.
+
 Settings live in `frontend/src/app/config.ts`:
 
 - `API_BASE` — defaults to `http://localhost:8090`.
-- `ADMIN_TOKEN` — must match `PRISM_ADMIN_TOKEN` (default `prism-admin-dev`).
 
 The Angular CLI needs Node 24.15 or newer. If your shell exports `PORT`, the
 Angular dev server follows it instead of the port in `angular.json`, so run
@@ -205,44 +225,46 @@ Angular dev server follows it instead of the port in `angular.json`, so run
 tighten `WebConfig` before any real deployment.
 
 The console is read-only. It cannot create keys, change budgets or call the
-  data plane, so a demo token cannot be used to spend money.
+  data plane, so a stolen admin token cannot be used to spend money.
 
-## Demo client
+## Chat client (second Angular app)
 
-The console shows traffic that other things made. With no client app, that
-traffic comes from `curl` and the scripts. `frontend/public/demo.html` is a
-small client that fills the gap: it calls the data plane with a virtual key, the
-way a real team app does.
+`frontend/projects/chat-client` is a second Angular application in the same
+workspace. It calls the data plane the way a team app does, but it never holds a
+virtual key: it sends the user's JWT, and the gateway looks up that user's key on
+the server.
 
 ```bash
-cd frontend && npm start
-# console:  http://127.0.0.1:4300
-# client:   http://127.0.0.1:4300/demo.html
+cd frontend
+npx ng serve chat-client    # http://127.0.0.1:4400
 ```
 
-Pick a team key, pick a model, send a prompt. The answer appears on the right
-with the gateway headers: provider, cache, fallback, cost, tokens and wall-clock
-latency. The console link in the header opens the same page.
+Sign in as `analyst` or `viewer`. The model list comes from `GET /auth/me` and is
+limited to the allowlist of the user's key, so `viewer` sees `fast` only. Each
+answer shows provider, cache, fallback, cost, tokens and wall-clock latency —
+the same headers the console logs.
 
-- The key list copies `data/seed_keys.json`. A key only offers the models in its
-  allowlist. There is no admin token in this page, so it can only spend as much
-  as the team budget allows.
-- Press **Send again** with the same prompt to see a cache hit. The search and
-  free-tier keys cache; research and budget-demo do not, on purpose.
+- Send the same prompt twice as `viewer` to see a cache hit.
 - `cloud` and `cloud-smart` need `OPENROUTER_API_KEY`. Without it those aliases
   return 502 `upstream_error`.
-- The page is a static asset. It has no build step and no dependency on the
-  Angular code, so it also works from the production build in `dist/`.
-- Point it at another gateway with `?gateway=http://localhost:9090`.
+- Build each app by name: `npx ng build prism-console` and
+  `npx ng build chat-client`.
 
 ## API
 
+Auth plane:
+
+- `POST /auth/login` — `{username, password}` returns `{token, expires_at, user}`;
+  `user.models` is the allowlist of that user's key.
+- `GET /auth/me` — the same `user` view for a valid Bearer token.
+
 Data plane (OpenAI-compatible):
 
-- `POST /v1/chat/completions` — `model` is `fast`, `smart`, `auto`, or a model
-  name from the price table. `stream: true` returns SSE ending in `data: [DONE]`.
+- `POST /v1/chat/completions` — `Authorization: Bearer <virtual-key>` or a user
+  JWT. `model` is `fast`, `smart`, `auto`, or a model name from the price table.
+  `stream: true` returns SSE ending in `data: [DONE]`.
 
-Admin plane (header `x-admin-token`):
+Admin plane (header `Authorization: Bearer <jwt with role ADMIN>`):
 
 - `GET /admin/usage?key=&from=&to=` — spend and token totals per key per month.
 - `GET /admin/logs?key=&limit=` — newest request log entries.
@@ -256,8 +278,9 @@ Admin plane (header `x-admin-token`):
 - `POST /admin/providers/{name}/inject` — forwards failure injection to a mock.
 
 Errors use the OpenAI shape `{"error":{"message","type","code"}}` with:
-401 `authentication_error`, 403 `model_not_allowed`, 404 `not_found_error`,
-429 `rate_limit_exceeded`, 402 `budget_exceeded`, 502 `upstream_error`.
+401 `authentication_error`, 403 `model_not_allowed` or `forbidden`,
+404 `not_found_error`, 429 `rate_limit_exceeded`, 402 `budget_exceeded`,
+502 `upstream_error`.
 
 ## Design decisions
 
