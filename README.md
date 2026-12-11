@@ -82,7 +82,7 @@ set `PRISM_DATA_DIR`.
 | Angular ops console: usage, request log, cache rate, provider health | done |
 | JWT sign-in, ADMIN/USER roles, admin-only dashboard | done |
 | Second Angular app `chat-client` on port 4400 | done |
-| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done; one live `cloud` call on 2026-12-11, cost matches OpenRouter's record |
+| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done; live `cloud` calls, normal and streamed, on 2026-12-11; costs match OpenRouter's records |
 | Provider health sliding window and health-aware routing | done: skips a provider above the error rate or the p95 latency limit |
 | Spring AI stream bridge with a per-line deadline | done: a silent provider fails with 504 instead of hanging |
 
@@ -207,14 +207,40 @@ The price table gives 19 x $0.25/1M + 64 x $2.00/1M = $0.00013275, so the
 gateway's figure and the billed figure agree to every digit. The reply text was
 empty because the model spent the whole `max_tokens` budget on reasoning.
 
+A streamed `cloud` request was run on the same day with `max_tokens: 256`:
+HTTP 200 in 4.24 s, 23 content chunks, then a final chunk with usage, then
+`[DONE]`. **OpenRouter did send usage on the stream.** The adapter sets Spring
+AI's `streamUsage(true)`, and the last chunk held
+`{"prompt_tokens":15,"completion_tokens":142,"total_tokens":157}`. So the
+gateway's token counts came from the provider, not from its text estimate.
+
+| Streamed call | Value |
+| --- | --- |
+| Prompt / completion tokens | 15 / 142, from OpenRouter's usage chunk |
+| Cost in `/admin/logs` | `$0.00028775` = 15 x $0.25/1M + 142 x $2.00/1M |
+| Visible reply | 93 characters |
+| Key spend on OpenRouter | rose by exactly `$0.00028775` |
+
+The visible reply is 93 characters, so the gateway's fallback estimate would
+have counted about 23 completion tokens and reported about $0.00005, nearly six
+times less than the bill. Most of the 142 tokens were reasoning and never appear
+in the text. This is why a streamed request takes the provider's usage when it
+arrives.
+
+Streamed responses do not carry the `x-prism-cost-usd` header, only
+`x-prism-provider`, `x-prism-cache` and `x-prism-fallback`. For a stream, read
+the cost from `GET /admin/logs`.
+
 Limits you should know about:
 
 - Only the research key lists `cloud` in its allowlist. The database keeps the
   allowlist it was seeded with, so an existing `backend/prism-db.mv.db` must be
   deleted and rebuilt to pick up the new value.
-- OpenRouter does not always send token usage on a stream. When it is missing,
-  the adapter estimates from text length and logs it at debug level. Costs for
-  those requests are estimates, not provider-reported figures.
+- OpenRouter does not always send token usage on a stream. It did send it on
+  2026-12-11, but when it is missing the adapter estimates from text length and
+  logs that at debug level. Such a cost is an estimate, not a billed figure, and
+  it is too low for a reasoning model, whose reasoning tokens are not in the
+  text.
 - OpenRouter's generation record lists two token counts: native (19 prompt, 64
   completion) and its own (17 prompt, 97 completion). The bill follows the
   native counts, so check costs against those.
@@ -391,10 +417,10 @@ balancer?") from hitting an untagged entry. Threshold comes from the seed data
   cached, so a stream is never replayed from cache.
 - Rate limiting and budget locks are single-instance.
 - Prompt and response bodies are not logged; only counts, cost and metadata.
-- The OpenRouter path uses the Spring AI adapter, not the plain HTTP one. It was
-  run live once, for a non-streaming `cloud` request. The streamed path has only
-  local-server tests. When OpenRouter sends no usage on a stream, token counts
-  are estimated at about four characters per token.
+- The OpenRouter path uses the Spring AI adapter, not the plain HTTP one. Both a
+  normal and a streamed `cloud` request were run live on 2026-12-11. When
+  OpenRouter sends no usage on a stream, token counts are estimated at about
+  four characters per token, which undercounts reasoning models.
 - The Spring AI stream queues chunks in memory until the gateway reads them.
   The plain HTTP path reads with socket backpressure; a very slow client and a
   long completion can use more memory on the Spring AI path.

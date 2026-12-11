@@ -179,11 +179,26 @@ request showed `fallback: yes` and `beta` with `3 retries`.
 - The reply text was empty: the model spent all 64 completion tokens on
   reasoning, so `finish_reason` was `length`, not `stop`. This is a model
   behaviour, not a gateway error.
+- Live streamed call on 2026-12-11: another fresh database on port 8091, one
+  `cloud` request with `stream: true` and `max_tokens: 256`. HTTP 200 in 4.24 s,
+  23 content chunks, a usage chunk, then `[DONE]`. OpenRouter **did** send usage:
+  the last chunk held `prompt_tokens: 15`, `completion_tokens: 142`,
+  `total_tokens: 157`.
+- Token source for that stream: provider usage, not the text estimate. Proof:
+  `/admin/logs` recorded 15 / 142 tokens and `cost_usd: 0.000287750`, which is
+  15 x $0.25/1M + 142 x $2.00/1M. The key's spend on OpenRouter rose from
+  `0.00013275` to `0.0004205`, a rise of exactly `0.00028775`. The gateway log
+  has no "stream had no usage; estimated" line.
+- Why the estimate would have been wrong: the visible reply is 93 characters
+  ("The Eiffel Tower is an iconic wrought-iron lattice tower in Paris, France,
+  completed in 1889."), so the four-characters-per-token rule would have counted
+  about 23 completion tokens and reported about $0.00005, nearly six times below
+  the bill, because the reasoning tokens are not in the text.
 
 ## Not yet verified
 
-- A live OpenRouter stream. Only the non-streaming `cloud` call was run live;
-  streaming has local-server tests only.
+- A live OpenRouter stream that sends no usage chunk. Live streams did send
+  usage, so the estimate path has local-server tests only.
 - The p95 latency skip end to end. It has unit tests only; the drills above
   cover the error-rate path, which skips a provider with the same call.
 - Restart persistence of keys, logs and usage.
