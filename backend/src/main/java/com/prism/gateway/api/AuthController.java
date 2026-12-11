@@ -5,7 +5,9 @@ import com.prism.gateway.domain.AppUserRepository;
 import com.prism.gateway.domain.VirtualKeyEntity;
 import com.prism.gateway.domain.VirtualKeyRepository;
 import com.prism.gateway.security.JwtService;
+import com.prism.gateway.security.LoginRateLimiter;
 import com.prism.gateway.security.PasswordHasher;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,22 +39,37 @@ public class AuthController {
     private final AppUserRepository users;
     private final VirtualKeyRepository keys;
     private final JwtService jwt;
+    private final LoginRateLimiter loginAttempts;
 
-    public AuthController(AppUserRepository users, VirtualKeyRepository keys, JwtService jwt) {
+    public AuthController(AppUserRepository users, VirtualKeyRepository keys, JwtService jwt,
+                          LoginRateLimiter loginAttempts) {
         this.users = users;
         this.keys = keys;
         this.jwt = jwt;
+        this.loginAttempts = loginAttempts;
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody(required = false) LoginRequest request) {
+    public ResponseEntity<?> login(@RequestBody(required = false) LoginRequest request,
+                                   HttpServletRequest http) {
         if (request == null || blank(request.username()) || blank(request.password())) {
             return error(HttpStatus.BAD_REQUEST, "Provide 'username' and 'password'", "invalid_request_error");
         }
+        String attemptKey = request.username().trim() + "|" + http.getRemoteAddr();
+        if (!loginAttempts.allow(attemptKey)) {
+            long retryAfter = loginAttempts.retryAfterSeconds(attemptKey);
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header("Retry-After", String.valueOf(retryAfter))
+                    .body(ApiModels.ErrorEnvelope.of(
+                            "Too many failed sign-ins. Wait " + retryAfter + " seconds.",
+                            "rate_limit_exceeded"));
+        }
         Optional<AppUserEntity> found = users.findById(request.username().trim());
         if (found.isEmpty() || !PasswordHasher.matches(request.password(), found.get().getPasswordHash())) {
+            loginAttempts.recordFailure(attemptKey);
             return error(HttpStatus.UNAUTHORIZED, "Invalid username or password", "authentication_error");
         }
+        loginAttempts.reset(attemptKey);
         AppUserEntity user = found.get();
         String token = jwt.issue(user);
         Map<String, Object> body = new LinkedHashMap<>();

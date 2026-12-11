@@ -47,12 +47,14 @@ public class AdminSecurityInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        String serviceToken = request.getHeader("x-admin-token");
         String expected = settings.adminToken();
-        if (expected != null && !expected.isBlank() && expected.equals(serviceToken)) {
+        boolean serviceTokenConfigured = expected != null && !expected.isBlank();
+        if (serviceTokenConfigured && expected.equals(request.getHeader("x-admin-token"))) {
             return true;
         }
-        write(response, 401, "Sign in as an admin, or send x-admin-token", "authentication_error");
+        write(response, 401, serviceTokenConfigured
+                ? "Sign in as an admin, or send x-admin-token"
+                : "Sign in as an admin (the service token is not configured)", "authentication_error");
         return false;
     }
 

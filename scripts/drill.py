@@ -78,9 +78,18 @@ def chat(args, prompt):
                      {"Authorization": f"Bearer {args.key}"}, timeout=args.request_timeout)
 
 
+def login(args):
+    """The admin plane needs a JWT; the gateway ships no default service token."""
+    status, _, body = http_json("POST", args.url.rstrip("/") + "/auth/login",
+                                {"username": args.username, "password": args.password})
+    if status != 200 or not isinstance(body, dict) or not body.get("token"):
+        raise RuntimeError(f"sign-in as {args.username} failed: {status} {body}")
+    return body["token"]
+
+
 def health(args):
     status, _, body = http_json("GET", args.url.rstrip("/") + "/admin/providers/health",
-                                headers={"x-admin-token": args.admin_token})
+                                headers={"Authorization": f"Bearer {args.token}"})
     if status != 200:
         raise RuntimeError(f"/admin/providers/health returned {status}: {body}")
     return body
@@ -190,7 +199,8 @@ def main():
     parser.add_argument("--url", default="http://localhost:8090", help="gateway base URL")
     parser.add_argument("--key", required=True, help="virtual key with cache off")
     parser.add_argument("--model", default="fast", help="alias to drill (default: fast)")
-    parser.add_argument("--admin-token", default="prism-admin-dev")
+    parser.add_argument("--username", default="admin", help="an ADMIN account")
+    parser.add_argument("--password", default="Admin123!", help="password of that account")
     parser.add_argument("--alpha", default="http://localhost:9001", help="alpha mock base URL")
     parser.add_argument("--beta", default="http://localhost:9002", help="beta mock base URL")
     parser.add_argument("--upstream-timeout-ms", type=int, default=8000,
@@ -215,8 +225,9 @@ def main():
                 raise RuntimeError(f"mock {base} is not up ({status})")
         clean_mock(args.alpha)
         clean_mock(args.beta)
+        args.token = login(args)
         snapshot = health(args)
-        record("gateway reachable and admin token accepted", True,
+        record("gateway reachable and admin sign-in accepted", True,
                f"window {snapshot.get('window_seconds')}s")
 
         # A run that stopped an hour ago leaves nothing behind, but a run from a

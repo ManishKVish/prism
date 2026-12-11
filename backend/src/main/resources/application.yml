@@ -24,11 +24,16 @@ spring:
 prism:
   # Seed data comes from the provided capstone pack.
   data-dir: ${PRISM_DATA_DIR:../data}
-  # Service token for scripts and drills. The console uses JWTs instead.
-  admin-token: ${PRISM_ADMIN_TOKEN:prism-admin-dev}
-  # Signs the JWTs. Must be at least 32 characters. Change it in production.
-  jwt-secret: ${PRISM_JWT_SECRET:prism-dev-jwt-secret-change-me-0123456789abcdef}
+  # Service token for scripts and drills. Off unless PRISM_ADMIN_TOKEN is set:
+  # the repository must not hold a working admin token.
+  admin-token: ${PRISM_ADMIN_TOKEN:}
+  # Signs the JWTs. Set it in production (at least 32 characters). When unset,
+  # the gateway makes a random secret at boot and tokens do not survive a restart.
+  jwt-secret: ${PRISM_JWT_SECRET:}
   jwt-ttl-minutes: ${PRISM_JWT_TTL_MINUTES:480}
+  cors:
+    # Comma-separated origins of the two Angular dev servers.
+    allowed-origins: ${PRISM_CORS_ALLOWED_ORIGINS:http://localhost:4300,http://127.0.0.1:4300,http://localhost:4400,http://127.0.0.1:4400}
   upstream-timeout-ms: ${PRISM_UPSTREAM_TIMEOUT_MS:8000}
   connect-timeout-ms: 2000
   retry:

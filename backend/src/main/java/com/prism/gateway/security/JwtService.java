@@ -12,6 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -45,7 +46,15 @@ public class JwtService {
 
     public JwtService(PrismSettings settings, ObjectMapper mapper) {
         String secret = settings.jwtSecret();
-        if (secret == null || secret.length() < 32) {
+        if (secret == null || secret.isBlank()) {
+            // No secret in the repository, so nothing public can sign a token.
+            // The cost is that a restart invalidates every issued token.
+            byte[] random = new byte[32];
+            new SecureRandom().nextBytes(random);
+            secret = Base64.getEncoder().encodeToString(random);
+            log.warn("prism.jwt-secret is not set. This run uses a random secret, so every "
+                    + "token stops working when the gateway restarts. Set PRISM_JWT_SECRET.");
+        } else if (secret.length() < 32) {
             throw new IllegalStateException(
                     "prism.jwt-secret must be at least 32 characters. Set PRISM_JWT_SECRET.");
         }
