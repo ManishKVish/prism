@@ -5,10 +5,50 @@ endpoint handles provider keys, model choice, failover, streaming, per-tenant
 budgets, cost metering and a semantic response cache.
 
 - **Backend:** Spring Boot 4.2 on Java 27, Maven.
-- **Frontend:** Angular ops console (not built yet — see Status).
+- **Frontend:** Angular 22 ops console.
 - **Store:** H2 file database by default; PostgreSQL works with a URL change.
 - **Upstreams:** the two provided mock providers, plus an OpenAI-compatible
   adapter that can point at OpenRouter.
+
+## Quick start (local)
+
+You need JDK 27, Maven 3.9+ and Node 24.15+. Run these in four terminals from
+the repository root.
+
+```bash
+# 1. Mock providers
+python scripts/mock_provider.py --port 9001 --name alpha
+python scripts/mock_provider.py --port 9002 --name beta
+
+# 2. Gateway on port 8090 (the console expects this port)
+cd backend
+mvn -q package -DskipTests
+SERVER_PORT=8090 java -jar target/prism-gateway-0.1.0.jar
+
+# 3. Console at http://127.0.0.1:4300
+cd frontend
+npm install
+unset PORT
+npm start
+```
+
+```bash
+# 4. First request
+curl -s http://localhost:8090/v1/chat/completions \
+  -H "Authorization: Bearer prism-sk-search-1a2b3c" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"fast","messages":[{"role":"user","content":"Say hi."}]}'
+```
+
+The first start creates `backend/prism-db.mv.db` and loads the sample keys from
+`data/seed_keys.json`. Delete that file to start from a clean store.
+
+The console needs the admin token. Its default, `prism-admin-dev`, matches
+`PRISM_ADMIN_TOKEN`; change both together. Admin calls use the header
+`x-admin-token`.
+
+The gateway reads `../data` relative to `backend/`. If you move the folders,
+set `PRISM_DATA_DIR`.
 
 ## Status (implemented and checked)
 
@@ -23,7 +63,8 @@ budgets, cost metering and a semantic response cache.
 | Per-key semantic cache | done for non-streaming requests |
 | Metering, request log, usage API | done |
 | Angular ops console: usage, request log, cache rate, provider health | done |
-| Spring AI adapter for OpenRouter | **not wired** (adapter is plain HTTP today) |
+| Spring AI adapter for OpenRouter (`cloud` and `cloud-smart`) | done (needs `OPENROUTER_API_KEY`) |
+| Provider health sliding window and health-aware routing | done |
 
 ## Setup
 
@@ -31,7 +72,7 @@ Requirements: JDK 27 and Maven 3.9+. Check with `java -version`.
 
 ```bash
 cd backend
-mvn test          # 17 unit tests
+mvn test          # 32 tests
 mvn spring-boot:run
 ```
 
