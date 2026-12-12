@@ -34,6 +34,17 @@ interface Meta {
 
 const STORAGE_KEY = 'prism.chat.session';
 
+/**
+ * Aliases that point at the mock providers in data/gateway_config.sample.json.
+ * The gateway's provider header is the first check; this list is only needed
+ * when the answer came from the cache, where the original provider is not kept.
+ */
+const MOCK_ALIASES = ['fast', 'smart', 'auto'];
+
+const MOCK_NOTE = 'Mock provider — this is a fixed test reply, not a real AI answer.';
+const MOCK_NOTE_CACHED =
+  'Mock provider — this saved answer came from a fixed test reply, not a real AI answer.';
+
 @Component({
   selector: 'app-root',
   imports: [FormsModule],
@@ -59,6 +70,12 @@ export class App {
   protected readonly askError = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly wallMs = signal<number | null>(null);
+  /** Set when the answer did not come from a real model. Renders a warning. */
+  protected readonly mockNote = signal<string | null>(null);
+
+  protected isMockAlias(name: string): boolean {
+    return MOCK_ALIASES.includes(name);
+  }
 
   protected signIn(): void {
     if (this.signingIn() || !this.username.trim() || !this.password) {
@@ -107,6 +124,7 @@ export class App {
     this.meta.set([]);
     this.askError.set(null);
     this.wallMs.set(null);
+    this.mockNote.set(null);
     const started = performance.now();
 
     this.http
@@ -120,8 +138,19 @@ export class App {
           const body = response.body ?? {};
           this.wallMs.set(Math.round(performance.now() - started));
           this.answer.set(body.choices?.[0]?.message?.content ?? '(empty answer)');
+          const provider = response.headers.get('x-prism-provider') ?? '';
+          const fromCache = (response.headers.get('x-prism-cache') ?? '') === 'hit';
+          // alpha and beta are the mock providers. A cache hit does not record
+          // the original provider, so fall back to the alias that was sent.
+          if (/^(alpha|beta)\//.test(provider)) {
+            this.mockNote.set(MOCK_NOTE);
+          } else if (fromCache && this.isMockAlias(this.model())) {
+            this.mockNote.set(MOCK_NOTE_CACHED);
+          } else {
+            this.mockNote.set(null);
+          }
           this.meta.set([
-            { label: 'provider', value: response.headers.get('x-prism-provider') ?? '—' },
+            { label: 'provider', value: provider || '—' },
             { label: 'cache', value: response.headers.get('x-prism-cache') ?? '—' },
             { label: 'fallback', value: response.headers.get('x-prism-fallback') ?? '—' },
             { label: 'cost', value: response.headers.get('x-prism-cost-usd') ?? '—' },

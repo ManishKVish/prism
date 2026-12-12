@@ -15,7 +15,7 @@
         <span>Model</span>
         <select [ngModel]="model()" (ngModelChange)="model.set($event)">
           @for (name of models(); track name) {
-            <option [value]="name">{{ name }}</option>
+            <option [value]="name">{{ name }}{{ isMockAlias(name) ? ' (mock)' : '' }}</option>
           }
         </select>
       </label>
@@ -44,6 +44,9 @@
 
     <section class="panel answer">
       <h2>Answer</h2>
+      @if (mockNote(); as note) {
+        <p class="note" role="note">{{ note }}</p>
+      }
       @if (answer(); as text) {
         <p class="body">{{ text }}</p>
         <div class="chips">
