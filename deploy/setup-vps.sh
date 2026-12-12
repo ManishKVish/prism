@@ -34,10 +34,28 @@ if [ ! -f deploy/.env ]; then
     secret="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
     sed -i "s|^PRISM_JWT_SECRET=.*|PRISM_JWT_SECRET=${secret}|" deploy/.env
     echo "Wrote deploy/.env with a new JWT secret."
-    if [ -z "${PRISM_SITE_ADDRESS:-}" ]; then
-        echo "  PRISM_SITE_ADDRESS is ':80'. Put your domain in deploy/.env for HTTPS."
-    fi
 fi
+
+# 1b. Name for HTTPS. A certificate needs a name, not an IP. sslip.io gives a
+#     free name that points at this server, so HTTPS works with no purchase. It
+#     only works when the name holds the address in dashed form, so the prefix
+#     goes in front of it.
+site="$(grep -E '^PRISM_SITE_ADDRESS=' deploy/.env | cut -d= -f2- || true)"
+case "$site" in
+    "" | :80)
+        ip="$(curl -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)"
+        if [ -n "$ip" ]; then
+            dashed="$(printf '%s' "$ip" | tr '.' '-')"
+            name="prism.chat.client.${dashed}.sslip.io"
+            sed -i "s|^PRISM_SITE_ADDRESS=.*|PRISM_SITE_ADDRESS=${name}|" deploy/.env
+            echo "Site name: ${name} (sslip.io points it at ${ip})."
+            echo "  Open ports 80 and 443, or the certificate cannot be issued."
+        else
+            echo "Could not read the public IP, so the site stays on plain HTTP."
+            echo "Set PRISM_SITE_ADDRESS in deploy/.env and run this script again."
+        fi
+        ;;
+esac
 
 # 2. Demo credentials. The passwords are printed below once and only as hashes
 #    are stored, so copy them somewhere safe now.
@@ -63,6 +81,7 @@ case "$address" in
     *) base="https://${address}" ;;
 esac
 
+
 echo
 echo "Started. Give people these addresses:"
 echo "  chat client   ${base}/chat/"
@@ -72,6 +91,12 @@ echo
 echo "Check the gateway log with:"
 echo "  docker compose --env-file deploy/.env logs -f gateway"
 echo
+if [ -n "${name:-}" ]; then
+    echo "The certificate can take up to a minute on the first start. Then check"
+    echo "everything with:"
+    echo "  bash deploy/verify.sh ${base}"
+    echo
+fi
 if [ "$address" = ":80" ] || [ -z "$address" ]; then
     echo "This is plain HTTP. Passwords and tokens travel in clear text. Add a"
     echo "domain to PRISM_SITE_ADDRESS in deploy/.env and re-run this script"
