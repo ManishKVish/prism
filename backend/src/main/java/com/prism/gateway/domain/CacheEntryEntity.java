@@ -32,6 +32,14 @@ public class CacheEntryEntity {
     @Column(name = "prompt_key", nullable = false, length = 1000)
     private String promptKey;
 
+    /**
+     * Which source made the vector: "lexical" for the word matcher, or the
+     * provider model id. Null means a row written before this column existed,
+     * which was always the word matcher.
+     */
+    @Column(name = "embedding_model", length = 64)
+    private String embeddingModel;
+
     @Lob
     @Column(nullable = false)
     private String vector;
@@ -56,11 +64,13 @@ public class CacheEntryEntity {
     }
 
     public CacheEntryEntity(String id, String virtualKey, String model, String promptKey,
-                            String vector, String responseBody, String completionId, Instant expiresAt) {
+                            String embeddingModel, String vector, String responseBody,
+                            String completionId, Instant expiresAt) {
         this.id = id;
         this.virtualKey = virtualKey;
         this.model = model;
         this.promptKey = promptKey;
+        this.embeddingModel = embeddingModel;
         this.vector = vector;
         this.responseBody = responseBody;
         this.completionId = completionId;
@@ -82,6 +92,11 @@ public class CacheEntryEntity {
 
     public String getPromptKey() {
         return promptKey;
+    }
+
+    /** Never null: a row from before the column existed was written by the word matcher. */
+    public String getEmbeddingModel() {
+        return embeddingModel == null ? "lexical" : embeddingModel;
     }
 
     public String getVector() {

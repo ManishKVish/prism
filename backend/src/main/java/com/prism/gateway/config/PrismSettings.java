@@ -20,6 +20,12 @@ public class PrismSettings {
     private final long retryInitialBackoffMs;
     private final int cacheTtlHours;
     private final int cacheMaxEntriesPerKey;
+    private final boolean cacheEmbeddingEnabled;
+    private final String cacheEmbeddingProvider;
+    private final String cacheEmbeddingModel;
+    private final int cacheEmbeddingDimensions;
+    private final double cacheEmbeddingThreshold;
+    private final long cacheEmbeddingTimeoutMs;
     private final boolean strictModelProviders;
 
     public PrismSettings(
@@ -33,6 +39,12 @@ public class PrismSettings {
             @Value("${prism.retry.initial-backoff-ms}") long retryInitialBackoffMs,
             @Value("${prism.cache.ttl-hours}") int cacheTtlHours,
             @Value("${prism.cache.max-entries-per-key}") int cacheMaxEntriesPerKey,
+            @Value("${prism.cache.embedding.enabled:false}") boolean cacheEmbeddingEnabled,
+            @Value("${prism.cache.embedding.provider:openrouter}") String cacheEmbeddingProvider,
+            @Value("${prism.cache.embedding.model:openai/text-embedding-3-small}") String cacheEmbeddingModel,
+            @Value("${prism.cache.embedding.dimensions:1536}") int cacheEmbeddingDimensions,
+            @Value("${prism.cache.embedding.threshold:0.79}") double cacheEmbeddingThreshold,
+            @Value("${prism.cache.embedding.timeout-ms:2500}") long cacheEmbeddingTimeoutMs,
             @Value("${prism.strict-model-providers:true}") boolean strictModelProviders) {
         this.dataDir = Path.of(dataDir).toAbsolutePath().normalize();
         this.adminToken = adminToken;
@@ -44,6 +56,12 @@ public class PrismSettings {
         this.retryInitialBackoffMs = retryInitialBackoffMs;
         this.cacheTtlHours = cacheTtlHours;
         this.cacheMaxEntriesPerKey = cacheMaxEntriesPerKey;
+        this.cacheEmbeddingEnabled = cacheEmbeddingEnabled;
+        this.cacheEmbeddingProvider = cacheEmbeddingProvider;
+        this.cacheEmbeddingModel = cacheEmbeddingModel;
+        this.cacheEmbeddingDimensions = cacheEmbeddingDimensions;
+        this.cacheEmbeddingThreshold = cacheEmbeddingThreshold;
+        this.cacheEmbeddingTimeoutMs = cacheEmbeddingTimeoutMs;
         this.strictModelProviders = strictModelProviders;
     }
 
@@ -95,6 +113,42 @@ public class PrismSettings {
 
     public int cacheMaxEntriesPerKey() {
         return cacheMaxEntriesPerKey;
+    }
+
+    /**
+     * True: the response cache matches with a real embedding model instead of
+     * the built-in word matcher. Off by default; off also when no key is set.
+     */
+    public boolean cacheEmbeddingEnabled() {
+        return cacheEmbeddingEnabled;
+    }
+
+    /** Provider entry that serves the embedding model, by default openrouter. */
+    public String cacheEmbeddingProvider() {
+        return cacheEmbeddingProvider;
+    }
+
+    /** Exact provider model id, for example {@code openai/text-embedding-3-small}. */
+    public String cacheEmbeddingModel() {
+        return cacheEmbeddingModel;
+    }
+
+    public int cacheEmbeddingDimensions() {
+        return cacheEmbeddingDimensions;
+    }
+
+    /**
+     * Cosine limit for the embedding matcher. It is separate from the per-key
+     * {@code similarity_threshold} because embedding scores sit in a different
+     * range: 0.79 was picked from measured pairs, where true rewording scored
+     * 0.81 and a different question scored 0.77.
+     */
+    public double cacheEmbeddingThreshold() {
+        return cacheEmbeddingThreshold;
+    }
+
+    public long cacheEmbeddingTimeoutMs() {
+        return cacheEmbeddingTimeoutMs;
     }
 
     /** True: a model with no registered provider stops the start. Default true. */

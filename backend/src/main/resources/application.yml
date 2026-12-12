@@ -43,6 +43,19 @@ prism:
   cache:
     ttl-hours: 24
     max-entries-per-key: 500
+    # Match prompts by meaning with a real embedding model instead of the
+    # built-in word matcher. Off by default; when off, no network call is made.
+    # The word matcher stays the fallback: no key, a failed call, or a timeout.
+    embedding:
+      enabled: ${PRISM_CACHE_EMBEDDING_ENABLED:false}
+      provider: ${PRISM_CACHE_EMBEDDING_PROVIDER:openrouter}
+      model: ${PRISM_CACHE_EMBEDDING_MODEL:openai/text-embedding-3-small}
+      dimensions: ${PRISM_CACHE_EMBEDDING_DIMENSIONS:1536}
+      # Separate from the per-key similarity_threshold: embedding scores sit in
+      # a different range. 0.79 comes from measured pairs (true reword 0.81,
+      # different question 0.77). Re-measure before you change it.
+      threshold: ${PRISM_CACHE_EMBEDDING_THRESHOLD:0.79}
+      timeout-ms: ${PRISM_CACHE_EMBEDDING_TIMEOUT_MS:2500}
   # Refuse to start when a stored key allows a model whose provider is not
   # registered, for example cloud without OPENROUTER_API_KEY. Set false for a
   # mocks-only session; the problem is then logged as an error.

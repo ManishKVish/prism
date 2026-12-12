@@ -220,12 +220,16 @@ public class GatewayService {
         VirtualKeyEntity key = admitted.key();
         long started = System.nanoTime();
 
+        // One probe per request: the vector used for the lookup is the one
+        // stored on a miss, so an embedding is never computed twice.
+        SemanticCacheService.Probe probe = null;
         if (key.isCacheEnabled()) {
-            Optional<CacheEntryEntity> hit = cache.lookup(key.getVirtualKey(),
+            SemanticCacheService.Lookup found = cache.lookup(key.getVirtualKey(),
                     admitted.resolution().tierAlias(), admitted.conversationText(), key.getCacheThreshold());
-            if (hit.isPresent()) {
-                return serveFromCache(admitted, hit.get(), started);
+            if (found.hit().isPresent()) {
+                return serveFromCache(admitted, found.hit().get(), started);
             }
+            probe = found.probe();
         }
 
         Attempt attempt = callUpstream(admitted, upstreamBody(request, false));
@@ -244,10 +248,10 @@ public class GatewayService {
         ApiModels.ChatCompletion completion = ApiModels.ChatCompletion.of(result.id(),
                 Instant.now().getEpochSecond(), attempt.entry().model(), result.content(), usage);
 
-        if (key.isCacheEnabled()) {
+        if (probe != null) {
             try {
-                cache.store(key.getVirtualKey(), admitted.resolution().tierAlias(), admitted.conversationText(),
-                        mapper.writeValueAsString(completion), result.id());
+                cache.store(key.getVirtualKey(), admitted.resolution().tierAlias(),
+                        mapper.writeValueAsString(completion), result.id(), probe);
             } catch (RuntimeException e) {
                 log.warn("Cache store failed for {}: {}", admitted.requestId(), e.getMessage());
             }
@@ -262,7 +266,8 @@ public class GatewayService {
                 servedHeaders(attempt.entry(), isFallback(admitted, attempt), cost), completion);
     }
 
-    private GatewayResponse serveFromCache(Admitted admitted, CacheEntryEntity entry, long started) {
+    private GatewayResponse serveFromCache(Admitted admitted, SemanticCacheService.Hit hit, long started) {
+        CacheEntryEntity entry = hit.entry();
         ApiModels.ChatCompletion completion = parseCompletion(entry.getResponseBody());
         int promptTokens = completion == null || completion.usage() == null
                 ? 0 : completion.usage().promptTokens();
@@ -283,6 +288,7 @@ public class GatewayService {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("x-prism-provider", "cache/semantic");
         headers.put("x-prism-cache", "hit");
+        headers.put("x-prism-cache-match", hit.match());
         headers.put("x-prism-fallback", "false");
         headers.put("x-prism-cost-usd", "0");
         Object body = completion == null

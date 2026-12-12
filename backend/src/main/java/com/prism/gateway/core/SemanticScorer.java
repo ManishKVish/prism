@@ -37,6 +37,14 @@ public class SemanticScorer {
         this.embedding = embedding;
     }
 
+    /**
+     * Score for a real embedding model: cosine only. The containment part above
+     * needs words, and an embedding vector has none.
+     */
+    public double scoreVectors(float[] probeVector, float[] storedVector) {
+        return embedding.cosine(probeVector, storedVector);
+    }
+
     public double score(LexicalEmbedding.Embedding probe, float[] storedVector, Set<String> storedTokens) {
         if (probe.tokens().isEmpty() || storedTokens.isEmpty()) {
             return 0;
