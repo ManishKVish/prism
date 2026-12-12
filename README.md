@@ -93,6 +93,13 @@ open ports are 80 and 443.
 sudo bash deploy/setup-vps.sh
 ```
 
+The repository is private, so a fresh server cannot clone it without a token.
+Send the project from this computer instead:
+
+```bash
+bash deploy/push-to-vps.sh user@server-address
+```
+
 Then people use `https://<your-address>/chat/` for the chat client,
 `https://<your-address>/` for the ops console, and
 `https://<your-address>/api/v1/chat/completions` as the API endpoint, with a
