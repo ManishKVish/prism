@@ -16,3 +16,6 @@ deploy/.env
 node_modules/
 dist/
 .angular/
+
+# The zip made by deploy/package-for-vps.py holds secrets
+/prism-deploy.zip
