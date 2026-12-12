@@ -10,6 +10,12 @@ budgets, cost metering and a semantic response cache.
 - **Upstreams:** the two provided mock providers, plus an OpenAI-compatible
   adapter that can point at OpenRouter.
 
+## Documents
+
+- [`docs/HLD.md`](docs/HLD.md) — high level design: parts, deployment, limits.
+- [`docs/LLD.md`](docs/LLD.md) — low level design: classes, request order, algorithms, tables, endpoints.
+- [`docs/INDEX.md`](docs/INDEX.md) — every document in one list.
+
 ## Quick start (local)
 
 You need JDK 27, Maven 3.9+ and Node 24.15+. Run these in five terminals from
