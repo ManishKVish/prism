@@ -1,0 +1,15 @@
+# Files that must not go into a Docker build context.
+.git
+.github
+.freebuff
+.cloud-attachments
+node_modules
+**/node_modules
+frontend/dist
+frontend/.angular
+backend/target
+data/local
+deploy/.env
+*.mv.db
+*.lock.db
+__pycache__

@@ -1,0 +1,86 @@
+# Prism on one VPS: gateway, mock providers and both web apps behind Caddy.
+#
+#   docker compose --env-file deploy/.env up -d --build
+#
+# Only the web container is reachable from outside. The gateway, the mocks and
+# the database stay on the internal Docker network.
+
+name: prism
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: deploy/gateway.Dockerfile
+    image: prism-gateway:local
+    restart: unless-stopped
+    depends_on:
+      - mock-alpha
+      - mock-beta
+    environment:
+      SERVER_PORT: "8090"
+      PRISM_DATA_DIR: /app/data
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/app/db/prism-db
+      # Without a fixed secret every restart signs everyone out.
+      PRISM_JWT_SECRET: ${PRISM_JWT_SECRET:?set PRISM_JWT_SECRET in deploy/.env}
+      # The research key allows "cloud". With no OPENROUTER_API_KEY that
+      # provider is skipped, and a strict start would refuse to boot, so the
+      # default here is false. Set true once the key is in place.
+      PRISM_STRICT_MODEL_PROVIDERS: ${PRISM_STRICT_MODEL_PROVIDERS:-false}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      # The database lives on a named volume, so a restart keeps usage.
+      - prism-db:/app/db
+      # Seed data is read-only. data/local holds the generated keys and
+      # password hashes; make_deploy_secrets.py writes it once.
+      - ./data/model_pricing.json:/app/data/model_pricing.json:ro
+      - ./data/routing_eval.jsonl:/app/data/routing_eval.jsonl:ro
+      - ./data/local:/app/data/local:ro
+      # Container names instead of localhost for the mock providers.
+      - ./deploy/gateway_config.docker.json:/app/data/gateway_config.sample.json:ro
+    expose:
+      - "8090"
+
+  mock-alpha:
+    image: python:3.12-slim
+    restart: unless-stopped
+    command: ["python", "/app/scripts/mock_provider.py", "--port", "9001", "--name", "alpha"]
+    volumes:
+      - ./scripts:/app/scripts:ro
+    expose:
+      - "9001"
+
+  mock-beta:
+    image: python:3.12-slim
+    restart: unless-stopped
+    command: ["python", "/app/scripts/mock_provider.py", "--port", "9002", "--name", "beta"]
+    volumes:
+      - ./scripts:/app/scripts:ro
+    expose:
+      - "9002"
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    image: prism-web:local
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    environment:
+      API_BASE: ${API_BASE:-/api}
+      CONSOLE_URL: ${CONSOLE_URL:-/}
+      CHAT_URL: ${CHAT_URL:-/chat/}
+      PRISM_SITE_ADDRESS: ${PRISM_SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  prism-db:
+  caddy-data:
+  caddy-config:

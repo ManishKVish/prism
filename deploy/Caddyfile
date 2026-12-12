@@ -1,0 +1,39 @@
+# One address, three paths:
+#   /      the ops console (static)
+#   /chat/ the chat client (static)
+#   /api/  the gateway, with the /api prefix removed
+#
+# PRISM_SITE_ADDRESS comes from deploy/.env. A domain name such as
+# prism.example.com gets a free automatic HTTPS certificate from Let's Encrypt,
+# but DNS must point at this server and ports 80 and 443 must be open.
+# ":80" serves plain HTTP only, which is what an IP address needs.
+
+{$PRISM_SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	handle /api/* {
+		uri strip_prefix /api
+		# Streamed answers must reach the client at once, so no buffering.
+		reverse_proxy gateway:8090 {
+			flush_interval -1
+		}
+	}
+
+	handle /chat/* {
+		uri strip_prefix /chat
+		root * /srv/chat
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle {
+		root * /srv/console
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
