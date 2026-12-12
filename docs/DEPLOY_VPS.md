@@ -39,6 +39,21 @@ To use a domain, put it in `deploy/.env` first and run the script again:
 PRISM_SITE_ADDRESS=prism.example.com
 ```
 
+### HTTPS with no domain
+
+A certificate needs a name, not an IP. `sslip.io` is a public service that
+points any name holding a dashed IP at that IP. Point it at this server with
+this shape:
+
+```ini
+PRISM_SITE_ADDRESS=prism.chat.client.203-0-113-45.sslip.io
+```
+
+`setup-vps.sh` writes this for you from the public IP when the value is empty
+or `:80`. The name must contain the dashed address: `prism.chat.client.sslip.io`
+has no address in it, so it resolves to nothing and no certificate can be
+issued.
+
 Caddy then gets a Let's Encrypt certificate on its own. Open ports 80 and 443,
 or the certificate challenge fails.
 
@@ -96,6 +111,20 @@ instance would allow twice the traffic and would not share spend. One instance
 is the correct shape here. Prism already does the gateway work: one endpoint,
 key checks, limits, retries, failover and metering. A second gateway or a
 separate load balancer on top of it adds a component and no capability.
+
+## Check a running site
+
+From the repository root, with the demo keys in place:
+
+```bash
+PRISM_ADMIN_PASSWORD='the password from setup' \
+  bash deploy/verify.sh https://prism.chat.client.203-0-113-45.sslip.io
+```
+
+It checks the gateway health, both pages and their `config.js`, sign-in, that
+failed sign-ins reach `429`, a chat answer, and that a burst of calls hits the
+rate limiter. Add `--api-only` to skip the page checks. The chat checks read
+the keys from `data/local/keys.env`.
 
 ## Optional: real model calls
 
