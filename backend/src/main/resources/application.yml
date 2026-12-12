@@ -52,8 +52,9 @@ prism:
       model: ${PRISM_CACHE_EMBEDDING_MODEL:openai/text-embedding-3-small}
       dimensions: ${PRISM_CACHE_EMBEDDING_DIMENSIONS:1536}
       # Separate from the per-key similarity_threshold: embedding scores sit in
-      # a different range. 0.79 comes from measured pairs (true reword 0.81,
-      # different question 0.77). Re-measure before you change it.
+      # a different range. The 0.79 default comes from nine easy pairs and is
+      # NOT supported: on 101 labelled pairs it served a wrong answer 14% of
+      # the time. See docs/CACHE_THRESHOLD_REPORT.md before you turn this on.
       threshold: ${PRISM_CACHE_EMBEDDING_THRESHOLD:0.79}
       timeout-ms: ${PRISM_CACHE_EMBEDDING_TIMEOUT_MS:2500}
   # Refuse to start when a stored key allows a model whose provider is not
