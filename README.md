@@ -83,6 +83,26 @@ manual start without the key fails with a clear message instead of dropping
 problem as an error and start anyway, which is useful for a mocks-only session.
 Steps and a failure table: `docs/DEMO.md`.
 
+## Deploy on one VPS
+
+The repository ships a Docker setup: the gateway, two mock providers, the
+console and the chat client, with Caddy in front for paths and TLS. The only
+open ports are 80 and 443.
+
+```bash
+sudo bash deploy/setup-vps.sh
+```
+
+Then people use `https://<your-address>/chat/` for the chat client,
+`https://<your-address>/` for the ops console, and
+`https://<your-address>/api/v1/chat/completions` as the API endpoint, with a
+virtual key in the `Authorization` header. Settings live in `deploy/.env`.
+Steps, backups and limits: `docs/DEPLOY_VPS.md`.
+
+The images were not built or started on a VPS yet, and this machine has no
+Docker. The compose file and the Dockerfiles are checked for syntax only, so
+expect one round of small fixes on the first run.
+
 ## Status (implemented and checked)
 
 | Area | State |
@@ -290,9 +310,10 @@ is sent to `/no-access`, which links to the chat client. Every admin request
 carries `Authorization: Bearer <jwt>`, and the gateway checks the role again on
 its side, so a hidden page is not the only defence.
 
-Settings live in `frontend/src/app/config.ts`:
+Settings live in `frontend/src/app/config.ts` and `public/config.js`:
 
-- `API_BASE` — defaults to `http://localhost:8090`.
+- `API_BASE` — comes from `config.js` at load time, so a built app can point at
+  another gateway without a rebuild. The fallback is `http://localhost:8090`.
 
 The Angular CLI needs Node 24.15 or newer. If your shell exports `PORT`, the
 Angular dev server follows it instead of the port in `angular.json`, so run
