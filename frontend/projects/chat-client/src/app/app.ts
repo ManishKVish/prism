@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { API_BASE } from './config';
+import { API_BASE, CONSOLE_URL } from './config';
 
 interface AuthUser {
   username: string;
@@ -55,8 +55,13 @@ export class App {
   private readonly http = inject(HttpClient);
 
   protected readonly baseUrl = API_BASE;
+  protected readonly consoleUrl = CONSOLE_URL;
   protected readonly session = signal<Session | null>(restore());
   protected readonly models = computed(() => this.session()?.user.models ?? []);
+  /** Only an admin may open the ops console; it will ask for its own sign-in. */
+  protected readonly isAdmin = computed(
+    () => (this.session()?.user.role ?? '').toUpperCase() === 'ADMIN',
+  );
 
   protected username = '';
   protected password = '';

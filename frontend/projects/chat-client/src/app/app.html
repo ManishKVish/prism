@@ -7,7 +7,12 @@
           {{ current.user.display_name }} · {{ current.user.role }} · gateway {{ baseUrl }}
         </p>
       </div>
-      <button type="button" (click)="signOut()">Sign out</button>
+      <div class="top-actions">
+        @if (isAdmin()) {
+          <a class="link" [href]="consoleUrl" target="_blank" rel="noopener">Open ops console</a>
+        }
+        <button type="button" (click)="signOut()">Sign out</button>
+      </div>
     </header>
 
     <section class="panel">
