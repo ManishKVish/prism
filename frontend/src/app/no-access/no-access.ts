@@ -1,8 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
-
-const CHAT_CLIENT_URL = 'http://127.0.0.1:4400';
+import { CHAT_URL } from '../config';
 
 @Component({
   selector: 'app-no-access',
@@ -47,7 +46,7 @@ export class NoAccess {
   private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
-  protected readonly chatUrl = CHAT_CLIENT_URL;
+  protected readonly chatUrl = CHAT_URL;
 
   protected logout(): void {
     this.auth.logout();
