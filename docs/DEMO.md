@@ -54,6 +54,12 @@ not demo yet.
 2. **Same prompt again** with `cloud`: `cache hit`, and cost 0. This shows the
    cache. The match compares words, so an exact repeat hits and a reworded
    question usually misses.
+
+   Optional: start the gateway with `PRISM_CACHE_EMBEDDING_ENABLED=true` and it
+   matches by meaning instead. `capital of India` then also hits a saved
+   `India's capital`. The first request pays about 0.9 s for one embedding call
+   (~$0.0000002); repeats are free. If the key is missing or the call fails, the
+   word matcher answers instead and the request still works.
 3. **Console** (`http://127.0.0.1:4300`): sign in as `manish`. The dashboard
    shows the requests and totals. The request log shows the chat rows.
 4. **Provider health** on the console: `openrouter` is `healthy`.

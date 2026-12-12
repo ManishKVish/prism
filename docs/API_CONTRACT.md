@@ -75,6 +75,11 @@ Required response headers:
 | `x-prism-fallback` | `true` only when a fallback provider served it |
 | `x-prism-cost-usd` | computed cost, e.g. `0.000014` (use `0` for cache hits) |
 
+Extra header on cache hits: `x-prism-cache-match` says how the hit was found.
+`exact` means the same normalised words, `semantic` means a real embedding
+model matched it by meaning, and `lexical` means the built-in word matcher.
+This header is not required by the pack; it makes the cache visible in a demo.
+
 ### 2. Chat Completion (Streaming)
 
 Same endpoint with `"stream": true`.
