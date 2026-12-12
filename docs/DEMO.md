@@ -52,7 +52,8 @@ not demo yet.
    generator printed. Pick `cloud`. Ask a question. Under the answer you should see
    `provider openrouter/openai/gpt-5-mini`, a cost, tokens and wall time.
 2. **Same prompt again** with `cloud`: `cache hit`, and cost 0. This shows the
-   cache.
+   cache. The match compares words, so an exact repeat hits and a reworded
+   question usually misses.
 3. **Console** (`http://127.0.0.1:4300`): sign in as `manish`. The dashboard
    shows the requests and totals. The request log shows the chat rows.
 4. **Provider health** on the console: `openrouter` is `healthy`.
