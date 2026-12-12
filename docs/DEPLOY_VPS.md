@@ -19,10 +19,26 @@ for the first build, because the Docker socket belongs to root.
 
 ## Start
 
+From a server that already holds the code:
+
 ```bash
-git clone <your repository> prism && cd prism
 sudo bash deploy/setup-vps.sh
 ```
+
+From this laptop, when the server has nothing yet:
+
+```bash
+bash deploy/push-to-vps.sh user@server-address
+```
+
+That script packs the project, copies it over SSH to `~/prism` on the server,
+installs Docker and python3 if they are missing, and runs `setup-vps.sh`.
+It leaves `deploy/.env` and `data/local` on this laptop, so a later run does
+not overwrite the server's settings, keys or passwords. The repository is
+private, so a `git clone` on the server needs a token; the script avoids that.
+
+A normal `git clone <your repository> prism && cd prism` also works when the
+server can read the repository.
 
 The script:
 
