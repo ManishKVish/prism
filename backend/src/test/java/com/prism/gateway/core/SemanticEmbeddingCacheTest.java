@@ -146,12 +146,46 @@ class SemanticEmbeddingCacheTest {
         SemanticCacheService cache = service(repository, new FakeSource(new float[]{0.81f, 0.586f, 0, 0}, null));
 
         SemanticCacheService.Probe probe = cache.probe("capital of India");
-        cache.store(KEY, MODEL, "{}", "chatcmpl-x", probe);
+        cache.store(KEY, MODEL, completionWith("New Delhi."), "chatcmpl-x", probe);
 
         org.mockito.ArgumentCaptor<CacheEntryEntity> saved =
                 org.mockito.ArgumentCaptor.forClass(CacheEntryEntity.class);
         org.mockito.Mockito.verify(repository).save(saved.capture());
         assertThat(saved.getValue().getEmbeddingModel()).isEqualTo(SEMANTIC);
         assertThat(saved.getValue().getPromptKey()).isEqualTo("capital india");
+    }
+
+    @Test
+    void emptyAnswerIsNotStored() {
+        CacheEntryRepository repository = mock(CacheEntryRepository.class);
+        SemanticCacheService cache = service(repository, new FakeSource(new float[]{0.81f, 0.586f, 0, 0}, null));
+        SemanticCacheService.Probe probe = cache.probe("capital of India");
+
+        cache.store(KEY, MODEL, completionWith(""), "chatcmpl-x", probe);
+
+        // A hit on this row would return an empty answer, so it must never be saved.
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+                .save(any(CacheEntryEntity.class));
+        assertThat(cache.hasNoAnswerText(completionWith(""))).isTrue();
+        assertThat(cache.hasNoAnswerText(completionWith("   \n "))).isTrue();
+        assertThat(cache.hasNoAnswerText("{\"choices\":[]}")).isTrue();
+        assertThat(cache.hasNoAnswerText("not json")).isTrue();
+    }
+
+    @Test
+    void answerWithTextIsStillStored() {
+        CacheEntryRepository repository = mock(CacheEntryRepository.class);
+        SemanticCacheService cache = service(repository, new FakeSource(new float[]{0.81f, 0.586f, 0, 0}, null));
+        SemanticCacheService.Probe probe = cache.probe("capital of India");
+
+        cache.store(KEY, MODEL, completionWith("New Delhi."), "chatcmpl-x", probe);
+
+        org.mockito.Mockito.verify(repository).save(any(CacheEntryEntity.class));
+    }
+
+    private String completionWith(String content) {
+        return "{\"id\":\"chatcmpl-x\",\"model\":\"alpha-small\",\"choices\":[{\"index\":0,"
+                + "\"message\":{\"role\":\"assistant\",\"content\":"
+                + mapper.writeValueAsString(content) + "},\"finish_reason\":\"stop\"}]}";
     }
 }

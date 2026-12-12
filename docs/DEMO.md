@@ -54,6 +54,7 @@ not demo yet.
    The model list marks `fast`, `smart` and `auto` with `(mock)`. Those aliases
    answer with fixed test text, so the chat client shows an amber
    "Mock provider" note above the answer. `cloud` and `cloud-smart` do not.
+   An answer with no text is never cached, so a repeat cannot get an empty reply.
 2. **Same prompt again** with `cloud`: `cache hit`, and cost 0. This shows the
    cache. The match compares words, so an exact repeat hits and a reworded
    question usually misses.

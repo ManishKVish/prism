@@ -13,6 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -142,6 +143,13 @@ public class SemanticCacheService {
 
     @Transactional
     public void store(String virtualKey, String model, String responseBody, String completionId, Probe probe) {
+        // A blank answer is not worth replaying: a cache hit would hand the
+        // next request an empty reply. Reasons for one: a low max_tokens with a
+        // reasoning model, a provider that ran out of quota, a filtered answer.
+        if (hasNoAnswerText(responseBody)) {
+            log.info("Answer text is empty; not cached for key {} model {}", virtualKey, model);
+            return;
+        }
         String vectorJson;
         try {
             vectorJson = mapper.writeValueAsString(probe.vector());
@@ -153,6 +161,25 @@ public class SemanticCacheService {
                 probe.promptKey(), probe.embeddingModel(), vectorJson, responseBody, completionId, expiresAt));
         evictExpired();
         evictOverflow(virtualKey);
+    }
+
+    /** True when the stored body holds no answer text, or cannot be read back. */
+    @SuppressWarnings("unchecked")
+    boolean hasNoAnswerText(String responseBody) {
+        try {
+            Map<String, Object> body = mapper.readValue(responseBody, Map.class);
+            if (!(body.get("choices") instanceof List<?> choices) || choices.isEmpty()) {
+                return true;
+            }
+            if (!(choices.getFirst() instanceof Map<?, ?> choice)
+                    || !(choice.get("message") instanceof Map<?, ?> message)
+                    || !(message.get("content") instanceof String content)) {
+                return true;
+            }
+            return content.isBlank();
+        } catch (RuntimeException e) {
+            return true; // an unreadable body would replay as an error
+        }
     }
 
     private Hit touch(CacheEntryEntity entry, String match, double score) {
