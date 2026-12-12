@@ -4,6 +4,7 @@ Start here, then read the two design documents.
 
 | Document | What it answers |
 | --- | --- |
+| [`WALKTHROUGH.md`](WALKTHROUGH.md) | How to explain the project and run a short chat demo |
 | [`HLD.md`](HLD.md) | What the system does, its parts, its deployment, its limits |
 | [`LLD.md`](LLD.md) | Classes, request order, algorithms, tables, endpoints, settings |
 | [`architecture.md`](architecture.md) | Short diagram-first view of the request path |
@@ -22,7 +23,8 @@ Also useful: `deploy/PACKAGE-README.md`, which becomes `START-HERE.md` inside
 
 ## Reading order
 
-1. New to the project: `HLD.md`, then `DEPLOY_VPS.md`.
+1. Showing the project to someone: `WALKTHROUGH.md`.
+2. New to the project: `HLD.md`, then `DEPLOY_VPS.md`.
 2. Changing the gateway: `LLD.md`, then `API_CONTRACT.md`.
 3. Checking a claim about cost or throughput: `VERIFICATION.md`.
 4. Reviewing the cache: `LLD.md` section 4.3, then `CACHE_THRESHOLD_REPORT.md`.

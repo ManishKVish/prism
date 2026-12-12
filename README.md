@@ -15,6 +15,7 @@ budgets, cost metering and a semantic response cache.
 - [`docs/HLD.md`](docs/HLD.md) — high level design: parts, deployment, limits.
 - [`docs/LLD.md`](docs/LLD.md) — low level design: classes, request order, algorithms, tables, endpoints.
 - [`docs/INDEX.md`](docs/INDEX.md) — every document in one list.
+- [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) — how to explain the project and run a short chat demo.
 
 ## Quick start (local)
 
